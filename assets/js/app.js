@@ -1,0 +1,1218 @@
+(function () {
+  'use strict';
+
+  var store = DTB.store;
+  var ui = DTB.ui;
+
+  /* 工具编号顺序，保证列表、快捷键与编号一致 */
+  var TOOL_ORDER = [
+    'json', 'csv', 'base', 'naming',
+    'encode', 'hash', 'jwt', 'image',
+    'timestamp', 'uuid', 'password',
+    'text', 'stats', 'diff', 'regex',
+    'color', 'url', 'http', 'chmod', 'snippets'
+  ];
+
+  var CATEGORIES = [
+    { name: '格式化与转换', ids: ['json', 'csv', 'base', 'naming'] },
+    { name: '编解码与安全', ids: ['encode', 'hash', 'jwt', 'image'] },
+    { name: '时间与生成', ids: ['timestamp', 'uuid', 'password'] },
+    { name: '文本处理', ids: ['text', 'stats', 'diff', 'regex'] },
+    { name: '开发辅助', ids: ['color', 'url', 'http', 'chmod', 'snippets'] }
+  ];
+
+  var tools = DTB.tools.slice().sort(function (a, b) {
+    return TOOL_ORDER.indexOf(a.id) - TOOL_ORDER.indexOf(b.id);
+  });
+  var byId = {};
+
+  var aiCategories = DTB.aiCategories || [];
+  var aiTotal = aiCategories.reduce(function (sum, category) {
+    return sum + category.sites.length;
+  }, 0);
+
+  /* 学生专区：常用学习平台入口 */
+  var STUDENT_SITES = [
+    { name: '学习通', url: 'https://i.chaoxing.com', desc: '课程学习、签到、作业与考试。', icon: 'assets/media/student/chaoxing.png' },
+    { name: '智慧职教', url: 'https://www.icve.com.cn', desc: '职业教育资源库与在线课程。', icon: 'assets/media/student/icve.png' },
+    { name: '中国大学MOOC', url: 'https://www.icourse163.org', desc: '名校公开课、测验与结课证书。', icon: 'assets/media/student/icourse163.png' },
+    { name: '学堂在线', url: 'https://www.xuetangx.com', desc: '清华发起的在线课程平台。', icon: 'assets/media/student/xuetangx.png' },
+    { name: '雨课堂', url: 'https://www.yuketang.cn', desc: '课堂互动、课件回放与作业。', icon: 'assets/media/student/yuketang.png' },
+    { name: '国家智慧教育平台', url: 'https://www.smartedu.cn', desc: '国家级教育资源聚合入口。', icon: 'assets/media/student/smartedu.png' },
+    { name: '百度学术', url: 'https://xueshu.baidu.com', desc: '论文检索、引用与文献管理。', icon: 'assets/media/student/xueshu.png' }
+  ];
+
+  /* 学生专区：学习资源（按方向分组，可持续扩充） */
+  var STUDY_RESOURCES = [
+    {
+      name: '计算机与编程',
+      links: [
+        { name: 'Python 全栈专栏', star: true, url: 'https://blog.csdn.net/zsh_1314520/category_13108073.html', icon: 'assets/media/study/csdn.png', desc: 'Python 全栈学习笔记与实战记录' },
+        { name: '廖雪峰官网', url: 'https://liaoxuefeng.com', icon: 'assets/media/study/liaoxuefeng.png', desc: 'Python / Java / Git 系列教程' },
+        { name: '阮一峰的网络日志', url: 'https://www.ruanyifeng.com/blog/', icon: 'assets/media/study/ruanyifeng.png', desc: '前端与工程实践优质博客' },
+        { name: '小林coding', url: 'https://xiaolincoding.com', icon: 'assets/media/study/xiaolincoding.png', desc: '图解网络、操作系统与 MySQL' },
+        { name: '酷壳 CoolShell', url: 'https://coolshell.cn', icon: 'assets/media/study/coolshell.png', desc: '经典技术随笔与编程思维' },
+        { name: '菜鸟教程', url: 'https://www.runoob.com', icon: 'assets/media/study/runoob.png', desc: '入门友好的编程教程' },
+        { name: 'MDN 文档', url: 'https://developer.mozilla.org/zh-CN/', icon: 'assets/media/study/mdn.png', desc: 'Web 开发权威文档' },
+        { name: 'GitHub', url: 'https://github.com', icon: 'assets/media/study/github.png', desc: '开源项目与代码托管' },
+        { name: '掘金', url: 'https://juejin.cn', icon: 'assets/media/study/juejin.png', desc: '前端与后端技术社区' },
+        { name: 'Stack Overflow', url: 'https://stackoverflow.com', icon: 'assets/media/study/stackoverflow.png', desc: '编程问题问答社区' }
+      ]
+    },
+    {
+      name: '公开课与通识',
+      links: [
+        { name: '中国大学MOOC', url: 'https://www.icourse163.org', icon: 'assets/media/student/icourse163.png', desc: '名校课程与结课证书' },
+        { name: '学堂在线', url: 'https://www.xuetangx.com', icon: 'assets/media/student/xuetangx.png', desc: '清华发起的在线课程平台' },
+        { name: '网易公开课', url: 'https://open.163.com', icon: 'assets/media/study/open163.png', desc: '国内外名校公开课' },
+        { name: 'Coursera', url: 'https://www.coursera.org', icon: 'assets/media/study/coursera.png', desc: '海外名校在线课程' },
+        { name: 'edX', url: 'https://www.edx.org', icon: 'assets/media/study/edx.png', desc: 'MIT、哈佛等高校课程' },
+        { name: '可汗学院', url: 'https://zh.khanacademy.org', icon: 'assets/media/study/khan.png', desc: '数学与科学基础课' }
+      ]
+    },
+    {
+      name: '视频与社区',
+      links: [
+        { name: '哔哩哔哩', url: 'https://www.bilibili.com', icon: 'assets/media/study/bilibili.png', desc: '视频课程与学习 UP 主' },
+        { name: '抖音', url: 'https://www.douyin.com', icon: 'assets/media/study/douyin.png', desc: '短视频知识与技能分享' },
+        { name: '知乎', url: 'https://www.zhihu.com', icon: 'assets/media/study/zhihu.png', desc: '专业问答与经验分享' },
+        { name: '小红书', url: 'https://www.xiaohongshu.com', icon: 'assets/media/study/xiaohongshu.png', desc: '学习笔记与备考经验' }
+      ]
+    },
+    {
+      name: '数学与理工',
+      links: [
+        { name: 'GeoGebra', url: 'https://www.geogebra.org', icon: 'assets/media/study/geogebra.png', desc: '函数与几何可视化' },
+        { name: 'Desmos', url: 'https://www.desmos.com', icon: 'assets/media/study/desmos.png', desc: '在线图形计算器' },
+        { name: 'Symbolab', url: 'https://www.symbolab.com', icon: 'assets/media/study/symbolab.png', desc: '高数解题与步骤推导' },
+        { name: 'WolframAlpha', url: 'https://www.wolframalpha.com', icon: 'assets/media/study/wolframalpha.png', desc: '数学与科学计算引擎' },
+        { name: '3Blue1Brown', url: 'https://www.3blue1brown.com', icon: 'assets/media/study/b3brown.png', desc: '线代与微积分可视化课程' }
+      ]
+    },
+    {
+      name: '外语与升学',
+      links: [
+        { name: '扇贝', url: 'https://www.shanbay.com', icon: 'assets/media/study/shanbay.png', desc: '单词与英语听说训练' },
+        { name: '多邻国', url: 'https://www.duolingo.com', icon: 'assets/media/study/duolingo.png', desc: '多语种闯关式学习' },
+        { name: '每日英语听力', url: 'https://dict.eudic.net/ting', icon: 'assets/media/study/eudic.png', desc: '听力与口语训练' },
+        { name: 'BBC Learning English', url: 'https://www.bbc.co.uk/learningenglish', icon: 'assets/media/study/bbc.png', desc: '地道英语课程与音频' },
+        { name: '剑桥词典', url: 'https://dictionary.cambridge.org', icon: 'assets/media/study/cambridge.png', desc: '英汉双解与例句' },
+        { name: '沪江英语', url: 'https://www.hujiang.com', icon: 'assets/media/study/hujiang.png', desc: '英语学习社区与课程' },
+        { name: '研招网', url: 'https://yz.chsi.com.cn', icon: 'assets/media/study/chsi.png', desc: '考研报名与院校信息' },
+        { name: '考研帮', url: 'https://www.kaoyan.com', icon: 'assets/media/study/kaoyan.png', desc: '考研资讯与经验交流' }
+      ]
+    },
+    {
+      name: '经管与法商',
+      links: [
+        { name: '经管之家', url: 'https://bbs.pinggu.org', icon: 'assets/media/study/pinggu.png', desc: '经管学习与数据资源' },
+        { name: '国家数据', url: 'https://data.stats.gov.cn', icon: 'assets/media/study/stats.png', desc: '国家统计局数据查询' },
+        { name: '中国裁判文书网', url: 'https://wenshu.court.gov.cn', icon: 'assets/media/study/wenshu.png', desc: '公开裁判文书检索' }
+      ]
+    },
+    {
+      name: '医学与生命',
+      links: [
+        { name: 'PubMed', url: 'https://pubmed.ncbi.nlm.nih.gov', icon: 'assets/media/study/pubmed.png', desc: '生物医学文献检索' },
+        { name: '丁香园', url: 'https://www.dxy.cn', icon: 'assets/media/study/dxy.png', desc: '医学学习与临床交流' },
+        { name: '国家药监局', url: 'https://www.nmpa.gov.cn', icon: 'assets/media/study/nmpa.png', desc: '药品与医疗器械信息' }
+      ]
+    },
+    {
+      name: '人文与科研',
+      links: [
+        { name: '国家哲学社会科学文献中心', url: 'https://www.ncpssd.cn', icon: 'assets/media/study/ncpssd.png', desc: '社科文献免费检索' },
+        { name: '中国哲学书电子化计划', url: 'https://ctext.org/zhs', icon: 'assets/media/study/ctext.png', desc: '古籍原文在线阅读' },
+        { name: 'arXiv', url: 'https://arxiv.org', icon: 'assets/media/study/arxiv.png', desc: '论文预印本检索' },
+        { name: 'MIT 公开课', url: 'https://ocw.mit.edu', icon: 'assets/media/study/mit.png', desc: 'MIT 开放课程资料' }
+      ]
+    }
+  ];
+
+  var STUDY_TOTAL = STUDY_RESOURCES.reduce(function (sum, group) {
+    return sum + group.links.length;
+  }, 0);
+
+
+
+  tools.forEach(function (tool, index) {
+    tool.slot = index + 1;
+    byId[tool.id] = tool;
+  });
+
+  var els = {
+    nav: document.getElementById('siteNav'),
+    main: document.getElementById('main'),
+    menuBtn: document.getElementById('menuBtn'),
+    menuBackdrop: document.getElementById('menuBackdrop'),
+    searchBtn: document.getElementById('searchBtn'),
+    searchPanel: document.getElementById('searchPanel'),
+    searchClose: document.getElementById('searchClose'),
+    searchInput: document.getElementById('searchInput'),
+    searchResults: document.getElementById('searchResults'),
+    themeBtn: document.getElementById('themeBtn'),
+    storageMeter: document.getElementById('storageMeter'),
+    heroVideo: document.querySelector('.hero-photo video')
+  };
+
+  var state = {
+    route: null,
+    cleanup: null,
+    results: [],
+    cursor: -1
+  };
+
+  var scrollMemory = {};
+  var media = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function pad(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function esc(value) {
+    return ui.escape(value);
+  }
+
+  /* ---------------- 路由 ---------------- */
+  function homeUrl() {
+    return location.pathname || './';
+  }
+
+  function routeUrl(target) {
+    if (!target) return homeUrl();
+    if (target === 'tools') return '?page=tools';
+    if (target === 'ai') return '?page=ai';
+    if (target === 'student') return '?page=student';
+    if (target === 'plan') return '?page=plan';
+    return '?tool=' + encodeURIComponent(target);
+  }
+
+  function readRoute() {
+    var id = null;
+    var page = null;
+    try {
+      var params = new URLSearchParams(location.search);
+      id = params.get('tool');
+      page = params.get('page');
+    } catch (e) { /* 忽略不支持的环境 */ }
+
+    if (id && byId[id]) return id;
+    if (page === 'tools') return 'tools';
+    if (page === 'ai') return 'ai';
+    if (page === 'student') return 'student';
+    if (page === 'plan') return 'plan';
+
+    var legacy = location.hash.replace(/^#\/?/, '').split('?')[0];
+    if (legacy === 'tools' || legacy === 'list') return 'tools';
+    if (legacy === 'ai') return 'ai';
+    if (legacy === 'student') return 'student';
+    if (legacy === 'plan') return 'plan';
+    if (legacy && byId[legacy]) return legacy;
+
+    return '';
+  }
+
+  function navigate(target) {
+    var next = target === 'tools' || target === 'ai' || target === 'student' || target === 'plan' || (target && byId[target]) ? target : '';
+    if (next === state.route) {
+      closeSearch();
+      closeMenu();
+      return;
+    }
+    try {
+      history.pushState({ route: next }, '', routeUrl(next));
+    } catch (e) {
+      location.hash = '#/' + next;
+      return;
+    }
+    applyRoute();
+  }
+
+  function normalizeUrl() {
+    var legacy = location.hash.replace(/^#\/?/, '').split('?')[0];
+    if (!legacy) return;
+    var target = legacy === 'tools' || legacy === 'list' ? 'tools' : legacy === 'ai' ? 'ai' : legacy === 'student' ? 'student' : legacy === 'plan' ? 'plan' : (byId[legacy] ? legacy : '');
+    try {
+      history.replaceState({ route: target }, '', routeUrl(target));
+    } catch (e) { /* 保留 hash 路由 */ }
+  }
+
+  /* ---------------- 主题 ---------------- */
+  function applyTheme() {
+    var pref = store.theme();
+    var resolved = pref === 'system' ? (media.matches ? 'dark' : 'light') : pref;
+    document.documentElement.setAttribute('data-theme', resolved);
+
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#000000' : '#FFFFFF');
+
+    var labels = { system: '跟随系统', light: '浅色', dark: '深色' };
+    var icons = { system: 'monitor', light: 'sun', dark: 'moon' };
+    els.themeBtn.innerHTML = ui.icon(icons[pref]);
+    els.themeBtn.title = '主题：' + labels[pref] + '（点击切换）';
+    els.themeBtn.setAttribute('aria-label', '主题：' + labels[pref] + '，点击切换');
+  }
+
+  function cycleTheme() {
+    var order = ['system', 'light', 'dark'];
+    var next = order[(order.indexOf(store.theme()) + 1) % order.length];
+    store.setTheme(next);
+    applyTheme();
+  }
+
+  /* ---------------- 存储用量 ---------------- */
+  function updateStorage() {
+    if (els.storageMeter) els.storageMeter.textContent = '存储占用 ' + ui.formatBytes(store.usage());
+  }
+
+  /* ---------------- 顶部导航 ---------------- */
+  function renderNav(activeRoute) {
+    var onTools = activeRoute === 'tools' || Boolean(byId[activeRoute]);
+    var html = '<a class="nav-link' + (activeRoute === '' ? ' is-active' : '') + '" href="' + homeUrl() + '" data-route="">' +
+      '<span>首页</span></a>' +
+      '<a class="nav-link' + (onTools ? ' is-active' : '') + '" href="' + routeUrl('tools') + '" data-route="tools">' +
+      '<span>工具</span><span class="nav-count">' + tools.length + '</span></a>' +
+      '<a class="nav-link' + (activeRoute === 'ai' ? ' is-active' : '') + '" href="' + routeUrl('ai') + '" data-route="ai">' +
+      '<span>AI</span><span class="nav-count">' + aiTotal + '</span></a>' +
+      '<a class="nav-link' + (activeRoute === 'student' ? ' is-active' : '') + '" href="' + routeUrl('student') + '" data-route="student">' +
+      '<span>学习</span><span class="nav-count">' + STUDENT_SITES.length + '</span></a>' +
+      '<a class="nav-link' + (activeRoute === 'plan' ? ' is-active' : '') + '" href="' + routeUrl('plan') + '" data-route="plan">' +
+      '<span>计划</span></a>';
+    els.nav.innerHTML = html;
+  }
+
+  /* ---------------- 首页 ---------------- */
+  var ICON_STAT_FLOW = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<rect x="3.6" y="2.8" width="7" height="18.4" rx="3.5" fill="currentColor" opacity=".5"/>' +
+    '<rect x="13.4" y="2.8" width="7" height="18.4" rx="3.5" fill="currentColor" opacity=".22"/>' +
+    '<rect x="9.4" y="10.9" width="5.2" height="2.2" rx="1.1" fill="currentColor" opacity=".4"/></svg>';
+
+  var ICON_STAT_LOCAL = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="6" fill="currentColor" opacity=".16"/>' +
+    '<path d="M12 7.1v7.4M8.15 12.35 12 16.2l3.85-3.85" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  var ICON_STAT_TEAM = '<svg viewBox="0 0 44 24" fill="none" aria-hidden="true">' +
+    '<circle cx="10" cy="12" r="8.4" fill="currentColor" opacity=".12"/>' +
+    '<circle cx="10" cy="9.2" r="2.3" fill="currentColor" opacity=".45"/>' +
+    '<path d="M5.6 17.4c.8-2.3 2.4-3.5 4.4-3.5s3.6 1.2 4.4 3.5a8.4 8.4 0 0 1-8.8 0Z" fill="currentColor" opacity=".45"/>' +
+    '<circle cx="21.4" cy="12" r="8.4" fill="currentColor" opacity=".18"/>' +
+    '<circle cx="21.4" cy="9.2" r="2.3" fill="currentColor" opacity=".6"/>' +
+    '<path d="M17 17.4c.8-2.3 2.4-3.5 4.4-3.5s3.6 1.2 4.4 3.5a8.4 8.4 0 0 1-8.8 0Z" fill="currentColor" opacity=".6"/>' +
+    '<circle cx="32.8" cy="12" r="8.4" fill="currentColor" opacity=".28"/>' +
+    '<circle cx="32.8" cy="9.2" r="2.3" fill="currentColor" opacity=".82"/>' +
+    '<path d="M28.4 17.4c.8-2.3 2.4-3.5 4.4-3.5s3.6 1.2 4.4 3.5a8.4 8.4 0 0 1-8.8 0Z" fill="currentColor" opacity=".82"/></svg>';
+
+  var SPARKLE = '<svg class="badge-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+    '<path d="M12 2.6c.55 0 .88.55 1.08 2.1.62 4.7 1.52 5.6 6.22 6.22 1.55.2 2.1.53 2.1 1.08s-.55.88-2.1 1.08c-4.7.62-5.6 1.52-6.22 6.22-.2 1.55-.53 2.1-1.08 2.1s-.88-.55-1.08-2.1c-.62-4.7-1.52-5.6-6.22-6.22C3.15 12.88 2.6 12.55 2.6 12s.55-.88 2.1-1.08c4.7-.62 5.6-1.52 6.22-6.22C11.12 3.15 11.45 2.6 12 2.6Z"/></svg>';
+
+  function animateIn(root) {
+    var items = root.querySelectorAll('.appear');
+    if (!items.length) return;
+
+    Array.prototype.forEach.call(items, function (el) {
+      el.addEventListener('animationend', function () {
+        el.classList.add('is-in');
+      }, { once: true });
+    });
+
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        var running = Array.prototype.some.call(items, function (el) {
+          if (!el.getAnimations) return false;
+          return el.getAnimations().some(function (anim) {
+            return anim.playState === 'running';
+          });
+        });
+        if (!running) {
+          Array.prototype.forEach.call(items, function (el) { el.classList.add('is-in'); });
+        }
+      });
+    });
+  }
+
+  function renderHome() {
+    document.title = 'DevToolbox · 开发者工具箱';
+
+    els.main.innerHTML = '<div class="home">' +
+      '<section class="hero">' +
+        '<div class="hero-copy">' +
+          '<p class="badge appear appear--pop" style="--d:.22s">' + SPARKLE +
+            tools.length + ' 件工具 · ' + aiTotal + ' 个 AI 站点 · 学习专区</p>' +
+          '<h1>' +
+            '<span class="headline-line"><span class="appear appear--mask" style="--d:.42s">工具、AI 与学习，</span></span>' +
+            '<span class="headline-line"><span class="appear appear--mask" style="--d:.62s">收进<em>一个工作台</em>。</span></span>' +
+          '</h1>' +
+          '<p class="lede appear appear--soft" style="--d:.82s;animation-duration:1.25s">' +
+            'JSON、CSV、哈希、编码等常用小工具，40 多个 AI 站点导航，还有学习平台、专业资源与每日学习计划，都在这里。</p>' +
+          '<div class="hero-actions appear appear--btn" style="--d:.96s">' +
+            '<a class="btn btn-primary" href="' + routeUrl('tools') + '" data-route="tools">浏览全部工具' + ui.icon('arrowRight') + '</a>' +
+            '<button class="btn" type="button" data-home-search>' + ui.icon('search') + '搜索工具<kbd>Ctrl K</kbd></button>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+      '<footer class="home-stats">' +
+        '<span class="stat appear appear--stat" style="--d:1.12s">' + ICON_STAT_FLOW +
+          '<span><b>' + tools.length + '</b> 件工具 · 随时可用</span></span>' +
+        '<span class="stat appear appear--stat" style="--d:1.28s">' + ICON_STAT_LOCAL +
+          '<span><b>' + aiTotal + '</b> 个 AI 站点 · 一键直达</span></span>' +
+        '<span class="stat stat-wide appear appear--stat" style="--d:1.44s">' + ICON_STAT_TEAM +
+          '<span><b>' + STUDENT_SITES.length + '</b> 个学习平台 · 资源与计划</span></span>' +
+      '</footer>' +
+      '</div>';
+
+    var searchButton = els.main.querySelector('[data-home-search]');
+    if (searchButton) searchButton.addEventListener('click', openSearch);
+
+    animateIn(els.main);
+  }
+
+  /* ---------------- 面包屑 ---------------- */
+  function crumbsHtml(trail) {
+    var items = trail || [];
+    var parts = ['<a href="' + homeUrl() + '" data-route="">首页</a>'];
+
+    items.forEach(function (item) {
+      parts.push('<span class="crumb-sep" aria-hidden="true">/</span>');
+      if (item.route) {
+        parts.push('<a href="' + routeUrl(item.route) + '" data-route="' + item.route + '">' + esc(item.name) + '</a>');
+      } else {
+        parts.push('<span class="crumb-now" aria-current="page">' + esc(item.name) + '</span>');
+      }
+    });
+
+    return '<nav class="crumbs" aria-label="面包屑导航">' + parts.join('') + '</nav>';
+  }
+
+  /* ---------------- 工具目录 ---------------- */
+  function toolCard(tool) {
+    var search = (tool.name + ' ' + tool.desc + ' ' + (tool.keywords || []).join(' ')).toLowerCase();
+    return '<a class="dir-card" href="' + routeUrl(tool.id) + '" data-route="' + tool.id + '" data-search="' + esc(search) + '">' +
+      '<span class="dir-num">' + pad(tool.slot) + '</span>' +
+      '<span class="dir-name">' + esc(tool.name) + '</span>' +
+      '<span class="dir-desc">' + esc(tool.desc) + '</span>' +
+      '<span class="dir-arrow">' + ui.icon('arrowRight') + '</span>' +
+      '</a>';
+  }
+
+  function renderToolList() {
+    document.title = '全部工具 · DevToolbox';
+
+    var groups = CATEGORIES.map(function (category) {
+      var items = category.ids.map(function (id) { return byId[id]; }).filter(Boolean);
+      if (!items.length) return '';
+      return '<section class="dir-group">' +
+        '<div class="dir-group-head"><h2>' + esc(category.name) + '</h2><span>' + pad(items.length) + '</span></div>' +
+        '<div class="dir-grid">' + items.map(toolCard).join('') + '</div>' +
+        '</section>';
+    }).join('');
+
+    els.main.innerHTML = '<div class="dir">' +
+      crumbsHtml([{ name: '全部工具' }]) +
+      '<header class="dir-head">' +
+        '<p class="dir-eyebrow">TOOL DIRECTORY · ' + tools.length + '</p>' +
+        '<h1>全部工具</h1>' +
+        '<p class="dir-lede">按分类浏览全部小工具，点击任意一张卡片即可进入对应工具页。所有处理都在浏览器内完成。</p>' +
+        '<div class="dir-search">' + ui.icon('search') +
+          '<input id="dirFilter" type="search" placeholder="筛选工具，例如 json、哈希、时间…" autocomplete="off" aria-label="筛选工具">' +
+        '</div>' +
+      '</header>' +
+      '<div class="dir-groups" id="dirGroups">' + groups + '</div>' +
+      '<p class="dir-empty" id="dirEmpty" hidden>没有匹配的工具，换个关键词试试。</p>' +
+      '</div>';
+
+    var filter = els.main.querySelector('#dirFilter');
+    var groupsBox = els.main.querySelector('#dirGroups');
+    var empty = els.main.querySelector('#dirEmpty');
+
+    filter.addEventListener('input', function () {
+      var query = filter.value.trim().toLowerCase();
+      var shown = 0;
+
+      Array.prototype.forEach.call(groupsBox.querySelectorAll('.dir-group'), function (group) {
+        var count = 0;
+        Array.prototype.forEach.call(group.querySelectorAll('.dir-card'), function (card) {
+          var hit = !query || card.getAttribute('data-search').indexOf(query) > -1;
+          card.hidden = !hit;
+          if (hit) count += 1;
+        });
+        group.hidden = count === 0;
+        shown += count;
+      });
+
+      empty.hidden = shown > 0;
+    });
+  }
+
+  /* ---------------- AI 导航 ---------------- */
+  function aiCard(site) {
+    var search = (site.name + ' ' + site.desc).toLowerCase();
+    return '<a class="ai-card" href="' + esc(site.url) + '" target="_blank" rel="noopener noreferrer" data-search="' + esc(search) + '">' +
+      '<span class="ai-logo" data-mark="' + esc(site.mark) + '">' +
+        '<img src="' + esc(site.icon) + '" alt="" width="22" height="22" loading="lazy" decoding="async">' +
+      '</span>' +
+      '<span class="ai-info">' +
+        '<span class="ai-name">' + esc(site.name) + '<span class="ai-ext">' + ui.icon('arrowRight') + '</span></span>' +
+        '<span class="ai-desc">' + esc(site.desc) + '</span>' +
+      '</span>' +
+      '</a>';
+  }
+
+  function renderAiList() {
+    document.title = 'AI 导航 · DevToolbox';
+
+    var groups = aiCategories.map(function (category) {
+      return '<section class="dir-group">' +
+        '<div class="dir-group-head"><h2>' + esc(category.name) + '</h2><span>' + pad(category.sites.length) + '</span></div>' +
+        '<div class="ai-grid">' + category.sites.map(aiCard).join('') + '</div>' +
+        '</section>';
+    }).join('');
+
+    els.main.innerHTML = '<div class="dir">' +
+      crumbsHtml([{ name: 'AI 导航' }]) +
+      '<header class="dir-head">' +
+        '<p class="dir-eyebrow">AI DIRECTORY · ' + aiTotal + '</p>' +
+        '<h1>AI 导航</h1>' +
+        '<p class="dir-lede">常用 AI 工具集合，覆盖对话、编程、图像、视频、搜索与办公。点击卡片会在新标签页打开对应官网。</p>' +
+        '<div class="dir-search">' + ui.icon('search') +
+          '<input id="aiFilter" type="search" placeholder="筛选 AI，例如 对话、编程、视频…" autocomplete="off" aria-label="筛选 AI 工具">' +
+        '</div>' +
+      '</header>' +
+      '<div class="dir-groups" id="aiGroups">' + groups + '</div>' +
+      '<p class="dir-empty" id="aiEmpty" hidden>没有匹配的 AI 工具，换个关键词试试。</p>' +
+      '</div>';
+
+    var filter = els.main.querySelector('#aiFilter');
+    var groupsBox = els.main.querySelector('#aiGroups');
+    var empty = els.main.querySelector('#aiEmpty');
+
+    Array.prototype.forEach.call(els.main.querySelectorAll('.ai-logo img'), function (img) {
+      img.addEventListener('error', function () {
+        var tile = img.parentNode;
+        if (!tile) return;
+        tile.textContent = tile.getAttribute('data-mark') || 'AI';
+      });
+    });
+
+    filter.addEventListener('input', function () {
+      var query = filter.value.trim().toLowerCase();
+      var shown = 0;
+
+      Array.prototype.forEach.call(groupsBox.querySelectorAll('.dir-group'), function (group) {
+        var count = 0;
+        Array.prototype.forEach.call(group.querySelectorAll('.ai-card'), function (card) {
+          var hit = !query || card.getAttribute('data-search').indexOf(query) > -1;
+          card.hidden = !hit;
+          if (hit) count += 1;
+        });
+        group.hidden = count === 0;
+        shown += count;
+      });
+
+      empty.hidden = shown > 0;
+    });
+  }
+
+  /* ---------------- 学生专区 ---------------- */
+  function dayKey(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+
+  function todayKey() {
+    return dayKey(new Date());
+  }
+
+  function todoKey() {
+    return 'studentTodo:' + todayKey();
+  }
+
+  function loadTodos() {
+    var list = store.get(todoKey(), []);
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (item) {
+      return item && typeof item.text === 'string';
+    });
+  }
+
+  function saveTodos(list) {
+    store.set(todoKey(), list);
+  }
+
+  function markStudyDay() {
+    var days = store.get('studyDays', []);
+    if (!Array.isArray(days)) days = [];
+    var key = todayKey();
+    if (days.indexOf(key) < 0) {
+      days.push(key);
+      if (days.length > 400) days = days.slice(days.length - 400);
+      store.set('studyDays', days);
+    }
+  }
+
+  function studyStreak() {
+    var days = store.get('studyDays', []);
+    if (!Array.isArray(days) || !days.length) return 0;
+    var seen = {};
+    days.forEach(function (day) { seen[day] = true; });
+    var cursor = new Date();
+    if (!seen[todayKey()]) cursor.setDate(cursor.getDate() - 1);
+    var count = 0;
+    while (seen[dayKey(cursor)]) {
+      count += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return count;
+  }
+
+  function focusKey() {
+    return 'focus:' + todayKey();
+  }
+
+  function focusCount() {
+    var value = store.get(focusKey(), 0);
+    return typeof value === 'number' && value > 0 ? value : 0;
+  }
+
+  function studentCard(site) {
+    return '<a class="ai-card" href="' + esc(site.url) + '" target="_blank" rel="noopener noreferrer">' +
+      '<span class="ai-logo">' +
+        '<img src="' + esc(site.icon) + '" alt="" width="24" height="24" loading="lazy" decoding="async">' +
+      '</span>' +
+      '<span class="ai-info">' +
+        '<span class="ai-name">' + esc(site.name) + '<span class="ai-ext">' + ui.icon('arrowRight') + '</span></span>' +
+        '<span class="ai-desc">' + esc(site.desc) + '</span>' +
+      '</span>' +
+      '</a>';
+  }
+
+  function studyLink(link) {
+    return '<a class="res-link' + (link.star ? ' is-own' : '') + '" href="' + esc(link.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(link.desc || link.name) + '">' +
+      '<img src="' + esc(link.icon) + '" alt="" width="18" height="18" loading="lazy" decoding="async">' +
+      '<span>' + esc(link.name) + '</span>' +
+      (link.star ? '<em class="res-tag">置顶</em>' : '') +
+      '</a>';
+  }
+
+  function renderStudent() {
+    document.title = '学习专区 · DevToolbox';
+
+    var pending = loadTodos().filter(function (item) { return !item.done; }).length;
+
+    els.main.innerHTML = '<div class="dir">' +
+      crumbsHtml([{ name: '学习专区' }]) +
+      '<header class="dir-head">' +
+        '<p class="dir-eyebrow">STUDY ZONE · ' + pad(STUDENT_SITES.length) + '</p>' +
+        '<h1>学习专区</h1>' +
+        '<p class="dir-lede">学习平台与各专业学习资源一键直达，列一份今日清单，按自己的节奏推进。</p>' +
+        '<p class="dir-jump"><a class="btn btn-primary" href="' + routeUrl('plan') + '" data-route="plan">' + ui.icon('clock') + '今日学习计划' + (pending ? ' · 待办 ' + pending : '') + '</a></p>' +
+      '</header>' +
+      '<section class="student-block">' +
+        '<div class="dir-group-head"><h2>学习平台</h2><span>' + pad(STUDENT_SITES.length) + '</span></div>' +
+        '<div class="ai-grid">' + STUDENT_SITES.map(studentCard).join('') + '</div>' +
+      '</section>' +
+      '<section class="student-block">' +
+        '<div class="dir-group-head"><h2>学习资源</h2><span>' + pad(STUDY_TOTAL) + '</span></div>' +
+        '<div class="res-groups">' +
+          STUDY_RESOURCES.map(function (group) {
+            return '<div class="res-group">' +
+              '<h3>' + esc(group.name) + '</h3>' +
+              '<div class="res-links">' + group.links.map(studyLink).join('') + '</div>' +
+              '</div>';
+          }).join('') +
+        '</div>' +
+      '</section>' +
+      '</div>';
+
+    Array.prototype.forEach.call(els.main.querySelectorAll('.ai-logo img'), function (img) {
+      img.addEventListener('error', function () {
+        var tile = img.parentNode;
+        if (tile) tile.textContent = '学';
+      });
+    });
+
+    Array.prototype.forEach.call(els.main.querySelectorAll('.res-link img'), function (img) {
+      img.addEventListener('error', function () {
+        if (img.parentNode) img.parentNode.removeChild(img);
+      });
+    });
+  }
+
+  /* ---------------- 学习计划 ---------------- */
+  function renderPlan() {
+    document.title = '学习计划 · DevToolbox';
+
+    var now = new Date();
+    var week = '日一二三四五六'.charAt(now.getDay());
+    var dateLabel = (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · 周' + week;
+
+    els.main.innerHTML = '<div class="dir">' +
+      crumbsHtml([{ name: '学习计划' }]) +
+      '<header class="dir-head">' +
+        '<p class="dir-eyebrow">STUDY PLAN · TODAY</p>' +
+        '<h1>学习计划</h1>' +
+        '<p class="dir-lede">给今天列一份清单，用番茄钟专注推进，完成情况与连续学习天数会自动记录。</p>' +
+      '</header>' +
+      '<div class="plan-layout">' +
+        '<section class="plan-card">' +
+          '<div class="plan-card-head"><h2>今日待办</h2><span>' + dateLabel + '</span></div>' +
+          '<form class="todo-form" id="todoForm">' +
+            '<input id="todoInput" type="text" maxlength="100" placeholder="今天要完成什么？例如：复习高数第三章" autocomplete="off" aria-label="新增学习任务">' +
+            '<button class="btn btn-primary" type="submit">' + ui.icon('plus') + '添加</button>' +
+          '</form>' +
+          '<div class="todo-meta">' +
+            '<span id="todoSummary">尚无任务</span>' +
+            '<button class="btn btn-ghost btn-sm" id="todoClear" type="button">清除已完成</button>' +
+          '</div>' +
+          '<div class="todo-bar"><i id="todoBar"></i></div>' +
+          '<ul class="todo-list" id="todoList"></ul>' +
+          '<p class="todo-empty" id="todoEmpty">今天还没有任务，先写一条吧。</p>' +
+          '<p class="hint">任务按天保存，第二天会自动开启一张新清单。</p>' +
+        '</section>' +
+        '<aside class="plan-side">' +
+          '<section class="plan-card">' +
+            '<div class="plan-card-head"><h2>今日概览</h2><span>' + todayKey() + '</span></div>' +
+            '<div class="plan-stats">' +
+              '<div class="plan-stat"><b id="statDone">0</b><span>完成任务</span></div>' +
+              '<div class="plan-stat"><b id="statFocus">0</b><span>专注轮数</span></div>' +
+              '<div class="plan-stat"><b id="statStreak">0</b><span>连续天数</span></div>' +
+            '</div>' +
+          '</section>' +
+          '<section class="plan-card">' +
+            '<div class="plan-card-head"><h2>番茄专注</h2><span>25 / 45 / 60</span></div>' +
+            '<div class="focus-time" id="focusTime">25:00</div>' +
+            '<div class="focus-presets" id="focusPresets">' +
+              '<button type="button" data-min="25" class="is-active">25 分钟</button>' +
+              '<button type="button" data-min="45">45 分钟</button>' +
+              '<button type="button" data-min="60">60 分钟</button>' +
+            '</div>' +
+            '<div class="focus-actions">' +
+              '<button type="button" class="btn btn-primary" id="focusStart">开始专注</button>' +
+              '<button type="button" class="btn" id="focusReset">重置</button>' +
+            '</div>' +
+            '<p class="hint">完成一轮就休息 5 分钟，专注轮数会计入今日概览。</p>' +
+          '</section>' +
+        '</aside>' +
+      '</div>' +
+      '</div>';
+
+    var form = els.main.querySelector('#todoForm');
+    var input = els.main.querySelector('#todoInput');
+    var listBox = els.main.querySelector('#todoList');
+    var summary = els.main.querySelector('#todoSummary');
+    var bar = els.main.querySelector('#todoBar');
+    var empty = els.main.querySelector('#todoEmpty');
+    var clearBtn = els.main.querySelector('#todoClear');
+    var statDone = els.main.querySelector('#statDone');
+    var statFocus = els.main.querySelector('#statFocus');
+    var statStreak = els.main.querySelector('#statStreak');
+
+    function paintStats() {
+      var todos = loadTodos();
+      var done = todos.filter(function (item) { return item.done; }).length;
+      statDone.textContent = String(done);
+      statFocus.textContent = String(focusCount());
+      statStreak.textContent = String(studyStreak());
+    }
+
+    function paint() {
+      var todos = loadTodos();
+      var done = 0;
+
+      listBox.innerHTML = todos.map(function (item) {
+        if (item.done) done += 1;
+        return '<li class="todo-item' + (item.done ? ' is-done' : '') + '" data-id="' + esc(item.id) + '">' +
+          '<button class="todo-check" type="button" data-act="toggle" role="checkbox" aria-checked="' + Boolean(item.done) + '" aria-label="标记完成">' + ui.icon('check') + '</button>' +
+          '<span class="todo-text">' + esc(item.text) + '</span>' +
+          '<button class="todo-del" type="button" data-act="remove" aria-label="删除任务">' + ui.icon('trash') + '</button>' +
+          '</li>';
+      }).join('');
+
+      var percent = todos.length ? Math.round((done / todos.length) * 100) : 0;
+      summary.textContent = todos.length ? '已完成 ' + done + ' / ' + todos.length + ' · ' + percent + '%' : '尚无任务';
+      bar.style.width = percent + '%';
+      empty.hidden = todos.length > 0;
+      paintStats();
+    }
+
+    function update(id, action) {
+      var todos = loadTodos();
+      if (action === 'toggle') {
+        var becameDone = false;
+        todos = todos.map(function (item) {
+          if (item.id !== id) return item;
+          var next = { id: item.id, text: item.text, done: !item.done };
+          if (next.done) becameDone = true;
+          return next;
+        });
+        if (becameDone) markStudyDay();
+      } else if (action === 'remove') {
+        todos = todos.filter(function (item) { return item.id !== id; });
+      }
+      saveTodos(todos);
+      paint();
+    }
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var text = input.value.trim();
+      if (!text) {
+        input.focus();
+        return;
+      }
+      var todos = loadTodos();
+      todos.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        text: text,
+        done: false
+      });
+      saveTodos(todos);
+      input.value = '';
+      input.focus();
+      paint();
+    });
+
+    listBox.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-act]');
+      if (!button) return;
+      var row = button.closest('.todo-item');
+      if (!row) return;
+      update(row.getAttribute('data-id'), button.getAttribute('data-act'));
+    });
+
+    clearBtn.addEventListener('click', function () {
+      var todos = loadTodos();
+      var remaining = todos.filter(function (item) { return !item.done; });
+      if (remaining.length === todos.length) {
+        ui.toast('还没有已完成的任务');
+        return;
+      }
+      saveTodos(remaining);
+      paint();
+      ui.toast('已清除已完成任务');
+    });
+
+    /* 番茄专注 */
+    var focusTotal = 25 * 60;
+    var focusLeft = focusTotal;
+    var timerId = null;
+    var timeNode = els.main.querySelector('#focusTime');
+    var startBtn = els.main.querySelector('#focusStart');
+    var resetBtn = els.main.querySelector('#focusReset');
+    var presets = Array.prototype.slice.call(els.main.querySelectorAll('#focusPresets button'));
+
+    function renderTime() {
+      timeNode.textContent = pad(Math.floor(focusLeft / 60)) + ':' + pad(focusLeft % 60);
+    }
+
+    function stopTimer() {
+      if (timerId) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+      startBtn.textContent = '开始专注';
+    }
+
+    function setPreset(minutes) {
+      stopTimer();
+      focusTotal = minutes * 60;
+      focusLeft = focusTotal;
+      renderTime();
+      presets.forEach(function (btn) {
+        btn.classList.toggle('is-active', Number(btn.getAttribute('data-min')) === minutes);
+      });
+    }
+
+    startBtn.addEventListener('click', function () {
+      if (timerId) {
+        stopTimer();
+        startBtn.textContent = '继续专注';
+        return;
+      }
+      if (focusLeft <= 0) focusLeft = focusTotal;
+      startBtn.textContent = '暂停';
+      timerId = window.setInterval(function () {
+        focusLeft -= 1;
+        if (focusLeft <= 0) {
+          focusLeft = 0;
+          renderTime();
+          stopTimer();
+          store.set(focusKey(), focusCount() + 1);
+          markStudyDay();
+          paintStats();
+          ui.toast('专注完成，休息 5 分钟');
+          return;
+        }
+        renderTime();
+      }, 1000);
+    });
+
+    resetBtn.addEventListener('click', function () {
+      stopTimer();
+      focusLeft = focusTotal;
+      renderTime();
+    });
+
+    presets.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setPreset(Number(btn.getAttribute('data-min')) || 25);
+      });
+    });
+
+    renderTime();
+    paint();
+
+    return function () {
+      if (timerId) {
+        window.clearInterval(timerId);
+        timerId = null;
+      }
+    };
+  }
+
+  /* ---------------- 工具页 ---------------- */
+  function favButtonHtml(fav) {
+    return ui.icon(fav ? 'starFill' : 'star') + '<span>' + (fav ? '已收藏' : '收藏') + '</span>';
+  }
+
+  function updateFavButton(button, fav) {
+    button.setAttribute('aria-pressed', String(fav));
+    button.innerHTML = favButtonHtml(fav);
+  }
+
+  function renderTool(tool) {
+    store.addRecent(tool.id);
+    document.title = tool.name + ' · DevToolbox';
+
+    var fav = store.isFavorite(tool.id);
+    els.main.innerHTML = '<article class="tool">' +
+      crumbsHtml([{ name: '全部工具', route: 'tools' }, { name: tool.name }]) +
+      '<header class="tool-head">' +
+        '<span class="tool-slot" aria-hidden="true">' + pad(tool.slot) + '</span>' +
+        '<div class="tool-title"><h1>' + esc(tool.name) + '</h1><p>' + esc(tool.desc) + '</p></div>' +
+        '<button class="fav-toggle" type="button" data-fav-btn aria-pressed="' + fav + '">' + favButtonHtml(fav) + '</button>' +
+      '</header>' +
+      '<div class="tool-body"></div>' +
+      '</article>';
+
+    var body = els.main.querySelector('.tool-body');
+    var cleanup = tool.render(body);
+    if (typeof cleanup === 'function') state.cleanup = cleanup;
+
+    els.main.querySelector('[data-fav-btn]').addEventListener('click', function () {
+      var active = store.toggleFavorite(tool.id);
+      updateFavButton(this, active);
+      ui.toast(active ? '已收藏「' + tool.name + '」' : '已取消收藏');
+    });
+  }
+
+  /* ---------------- 路由渲染 ---------------- */
+  function applyRoute() {
+    var route = readRoute();
+    var isHome = route === '';
+    var isList = route === 'tools';
+    var isAi = route === 'ai';
+    var isStudent = route === 'student';
+    var isPlan = route === 'plan';
+
+    if (state.route !== null) scrollMemory[state.route] = els.main.scrollTop;
+    if (state.cleanup) {
+      try { state.cleanup(); } catch (e) { /* 忽略清理异常 */ }
+      state.cleanup = null;
+    }
+
+    state.route = route;
+    document.body.classList.toggle('is-home', isHome);
+    document.body.classList.toggle('is-list', isList || isAi || isStudent || isPlan);
+
+    if (isHome) {
+      var cleanup = renderHome();
+      if (typeof cleanup === 'function') state.cleanup = cleanup;
+    } else if (isList) {
+      renderToolList();
+    } else if (isAi) {
+      renderAiList();
+    } else if (isStudent) {
+      renderStudent();
+    } else if (isPlan) {
+      var planCleanup = renderPlan();
+      if (typeof planCleanup === 'function') state.cleanup = planCleanup;
+    } else {
+      renderTool(byId[route]);
+    }
+
+    if (isHome) {
+      if (els.heroVideo && els.heroVideo.paused) {
+        var playing = els.heroVideo.play();
+        if (playing && playing.catch) playing.catch(function () {});
+      }
+    } else if (els.heroVideo && !els.heroVideo.paused) {
+      els.heroVideo.pause();
+    }
+
+    renderNav(route);
+    updateStorage();
+    els.main.scrollTop = scrollMemory[route] || 0;
+    closeMenu();
+    closeSearch();
+  }
+
+  /* ---------------- 搜索 ---------------- */
+  function paletteResults() {
+    var seen = {};
+    var list = [];
+
+    store.favorites().forEach(function (id) {
+      var tool = byId[id];
+      if (tool && !seen[id]) {
+        seen[id] = true;
+        list.push({ type: 'tool', tool: tool, tag: '收藏' });
+      }
+    });
+
+    store.recent().forEach(function (item) {
+      var tool = byId[item.id];
+      if (tool && !seen[tool.id]) {
+        seen[tool.id] = true;
+        list.push({ type: 'tool', tool: tool, tag: '最近' });
+      }
+    });
+
+    tools.forEach(function (tool) {
+      if (!seen[tool.id]) {
+        seen[tool.id] = true;
+        list.push({ type: 'tool', tool: tool, tag: '工具' });
+      }
+    });
+
+    return list.slice(0, 12);
+  }
+
+  function syncCursor() {
+    var items = els.searchResults.querySelectorAll('.search-item');
+    Array.prototype.forEach.call(items, function (item, index) {
+      item.classList.toggle('is-active', index === state.cursor);
+      item.setAttribute('aria-selected', String(index === state.cursor));
+    });
+    if (state.cursor > -1 && items[state.cursor]) {
+      els.searchInput.setAttribute('aria-activedescendant', items[state.cursor].id);
+      items[state.cursor].scrollIntoView({ block: 'nearest' });
+    } else {
+      els.searchInput.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function renderSearchResults() {
+    var q = els.searchInput.value.trim();
+    state.results = q ? DTB.search.query(q) : paletteResults();
+    state.cursor = state.results.length ? 0 : -1;
+
+    if (!state.results.length) {
+      els.searchResults.innerHTML = '<div class="search-empty">没有匹配的工具或片段。试试「json」「哈希」或片段里的内容。</div>';
+    } else {
+      els.searchResults.innerHTML = state.results.map(function (item, index) {
+        if (item.type === 'tool') {
+          return '<button class="search-item" type="button" role="option" id="search-option-' + index + '" data-index="' + index + '" aria-selected="false">' +
+            '<span class="search-type">' + esc(item.tag || '工具') + '</span>' +
+            '<span class="search-title">' + esc(item.tool.name) + '</span>' +
+            '<span class="search-meta">' + esc(item.tool.desc) + '</span>' +
+            '</button>';
+        }
+        var snippet = item.snippet;
+        var meta = snippet.lang || (snippet.tags || []).join(' · ') || '片段';
+        return '<button class="search-item" type="button" role="option" id="search-option-' + index + '" data-index="' + index + '" aria-selected="false">' +
+          '<span class="search-type">片段</span>' +
+          '<span class="search-title">' + esc(snippet.title || '未命名片段') + '</span>' +
+          '<span class="search-meta">' + esc(meta) + '</span>' +
+          '</button>';
+      }).join('');
+    }
+
+    syncCursor();
+  }
+
+  function openSearch() {
+    closeMenu();
+    els.searchPanel.classList.add('is-open');
+    els.searchInput.setAttribute('aria-expanded', 'true');
+    els.searchBtn.setAttribute('aria-expanded', 'true');
+    els.searchInput.focus();
+    els.searchInput.select();
+    renderSearchResults();
+  }
+
+  function closeSearch() {
+    els.searchPanel.classList.remove('is-open');
+    els.searchInput.setAttribute('aria-expanded', 'false');
+    els.searchBtn.setAttribute('aria-expanded', 'false');
+    els.searchInput.removeAttribute('aria-activedescendant');
+    state.results = [];
+    state.cursor = -1;
+  }
+
+  function activateResult(index) {
+    var item = state.results[index];
+    if (!item) return;
+
+    if (item.type === 'tool') {
+      navigate(item.tool.id);
+    } else {
+      DTB.pendingSnippet = item.snippet.id;
+      if (state.route === 'snippets') applyRoute();
+      else navigate('snippets');
+    }
+    closeSearch();
+    els.searchInput.blur();
+  }
+
+  /* ---------------- 移动端菜单 ---------------- */
+  function openMenu() {
+    closeSearch();
+    document.body.classList.add('menu-open');
+    els.menuBtn.setAttribute('aria-expanded', 'true');
+    els.menuBtn.setAttribute('aria-label', '关闭菜单');
+  }
+
+  function closeMenu() {
+    document.body.classList.remove('menu-open');
+    els.menuBtn.setAttribute('aria-expanded', 'false');
+    els.menuBtn.setAttribute('aria-label', '打开菜单');
+  }
+
+  function toggleMenu() {
+    if (document.body.classList.contains('menu-open')) closeMenu();
+    else openMenu();
+  }
+
+  /* ---------------- 事件 ---------------- */
+  function bindEvents() {
+    window.addEventListener('popstate', applyRoute);
+    window.addEventListener('hashchange', function () {
+      if (readRoute() !== state.route) applyRoute();
+    });
+
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 980) closeMenu();
+    });
+
+    els.themeBtn.addEventListener('click', cycleTheme);
+
+    if (media.addEventListener) {
+      media.addEventListener('change', function () {
+        if (store.theme() === 'system') applyTheme();
+      });
+    }
+
+    els.menuBtn.addEventListener('click', toggleMenu);
+    els.menuBackdrop.addEventListener('click', closeMenu);
+    els.searchBtn.addEventListener('click', function () {
+      if (els.searchPanel.classList.contains('is-open')) closeSearch();
+      else openSearch();
+    });
+    els.searchClose.addEventListener('click', closeSearch);
+
+    document.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      var link = event.target.closest('a[data-route]');
+      if (!link) return;
+      event.preventDefault();
+      navigate(link.getAttribute('data-route'));
+    });
+
+    els.searchInput.addEventListener('input', renderSearchResults);
+    els.searchInput.addEventListener('focus', renderSearchResults);
+
+    els.searchInput.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (!state.results.length) return;
+        state.cursor = (state.cursor + 1) % state.results.length;
+        syncCursor();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (!state.results.length) return;
+        state.cursor = (state.cursor - 1 + state.results.length) % state.results.length;
+        syncCursor();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        activateResult(state.cursor);
+      } else if (event.key === 'Escape') {
+        if (els.searchInput.value) {
+          els.searchInput.value = '';
+          renderSearchResults();
+        } else {
+          closeSearch();
+          els.searchInput.blur();
+        }
+      }
+    });
+
+    els.searchResults.addEventListener('mousedown', function (event) {
+      var item = event.target.closest('.search-item');
+      if (item) {
+        event.preventDefault();
+        activateResult(Number(item.getAttribute('data-index')));
+      }
+    });
+
+    els.searchResults.addEventListener('mousemove', function (event) {
+      var item = event.target.closest('.search-item');
+      if (item) {
+        var index = Number(item.getAttribute('data-index'));
+        if (index !== state.cursor) {
+          state.cursor = index;
+          syncCursor();
+        }
+      }
+    });
+
+    document.addEventListener('click', function (event) {
+      if (els.searchPanel.contains(event.target) ||
+          els.searchBtn.contains(event.target) ||
+          event.target.closest('[data-home-search]')) return;
+      closeSearch();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      var target = event.target;
+      var tag = (target.tagName || '').toLowerCase();
+      var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        openSearch();
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        closeSearch();
+        closeMenu();
+        return;
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        var primary = els.main.querySelector('[data-primary]');
+        if (primary) {
+          event.preventDefault();
+          primary.click();
+        }
+        return;
+      }
+
+      if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+        var tool = tools[Number(event.key) - 1];
+        if (tool) navigate(tool.id);
+      }
+    });
+
+    window.addEventListener('storage', function (event) {
+      if (event.key && event.key.indexOf('dtb:') === 0) updateStorage();
+    });
+  }
+
+  DTB.refreshChrome = updateStorage;
+
+  applyTheme();
+  bindEvents();
+  normalizeUrl();
+  applyRoute();
+})();

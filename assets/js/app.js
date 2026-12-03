@@ -1211,6 +1211,14 @@
 
   DTB.refreshChrome = updateStorage;
 
+  if (els.heroVideo) {
+    var heroSource = els.heroVideo.querySelector('source');
+    if (heroSource && window.matchMedia('(max-width: 820px)').matches) {
+      heroSource.src = 'assets/media/smoke-mobile.mp4';
+      els.heroVideo.load();
+    }
+  }
+
   applyTheme();
   bindEvents();
   normalizeUrl();

@@ -2365,8 +2365,6 @@ pre.output.compact {
 .dir-jump .btn { gap: 8px; }
 
 /* ---------- 学习计划 ---------- */
-.plan-gen { margin-top: 28px; }
-
 .plan-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
@@ -2683,118 +2681,6 @@ pre.output.compact {
   line-height: 1.65;
 }
 
-/* ---------- AI 周计划 ---------- */
-.gen-subject-row {
-  display: flex;
-  gap: 8px;
-}
-
-.gen-subject-row input {
-  flex: 1;
-  min-width: 0;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: 13px;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.gen-subject-row input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.gen-subject-row input[type="date"] {
-  flex: 0 0 158px;
-  color: var(--ink-2);
-}
-
-.gen-subject-row .btn {
-  flex: none;
-  height: 40px;
-}
-
-.gen-options {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.gen-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-
-.gen-label select {
-  height: 36px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: 12.5px;
-  outline: none;
-}
-
-.gen-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.gen-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 7px 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
-}
-
-.gen-chip b {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.gen-chip em {
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  font-style: normal;
-}
-
-.gen-chip button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ink-3);
-}
-
-.gen-chip button:hover {
-  background: var(--err-soft);
-  color: var(--err);
-}
-
-.gen-chip button svg { width: 12px; height: 12px; }
-
 /* ---------- 周计划看板 ---------- */
 .week-board {
   display: flex;
@@ -2866,11 +2752,6 @@ pre.output.compact {
 }
 
 @media (max-width: 560px) {
-  .gen-subject-row { flex-direction: column; }
-  .gen-subject-row input[type="date"] { flex: none; width: 100%; }
-  .gen-subject-row .btn { width: 100%; }
-  .gen-options { align-items: stretch; }
-  .gen-options .btn { width: 100%; }
   .cal-card { padding: 14px 12px 12px; }
   .cal-title h2 { font-size: 15px; }
   .cal-title span { display: none; }

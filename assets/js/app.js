@@ -594,60 +594,18 @@
     }).length;
   }
 
-  function buildWeekTasks(subjects, dailyMinutes) {
-    var tasks = [];
-    var slotsPerDay = Math.max(1, Math.round(dailyMinutes / 45));
-    var slotMinutes = Math.max(15, Math.round(dailyMinutes / slotsPerDay));
-    var rounds = {};
-    var order = subjects.slice().sort(function (a, b) {
-      return (a.exam || '9999-12-31') < (b.exam || '9999-12-31') ? -1 : 1;
-    });
-
-    order.forEach(function (subject) { rounds[subject.name] = 0; });
-
-    for (var i = 0; i < 7; i++) {
-      var key = offsetKey(i);
-      var used = {};
-      var valid = order.filter(function (subject) {
-        return !subject.exam || subject.exam >= key;
-      });
-      if (!valid.length) valid = order.slice();
-
-      for (var slot = 0; slot < slotsPerDay; slot++) {
-        var subject = null;
-        for (var k = 0; k < valid.length; k++) {
-          var candidate = valid[(slot + i + k) % valid.length];
-          if ((used[candidate.name] || 0) < 2) {
-            subject = candidate;
-            break;
-          }
-        }
-        if (!subject) break;
-        used[subject.name] = (used[subject.name] || 0) + 1;
-        rounds[subject.name] = (rounds[subject.name] || 0) + 1;
-        tasks.push({
-          id: planId(),
-          subject: subject.name,
-          title: subject.name + ' · 第 ' + rounds[subject.name] + ' 轮学习',
-          date: key,
-          minutes: slotMinutes,
-          done: false
-        });
-      }
-    }
-    return tasks;
-  }
-
   function ensurePlan() {
     var plan = loadPlan();
     if (plan) {
-      /* 清理旧版本留下的示例数据，保留用户自己添加的任务 */
+      /* 清理已下线的自动排程数据：示例任务只保留用户自己添加的，科目清空 */
       if (plan.seeded) {
-        plan.subjects = [];
         plan.tasks = plan.tasks.filter(function (task) { return task.custom; });
         plan.seeded = false;
-        savePlan(plan);
       }
+      if (plan.subjects && plan.subjects.length) {
+        plan.subjects = [];
+      }
+      savePlan(plan);
       return plan;
     }
 
@@ -814,32 +772,13 @@
     var moved = rebalancePlan(plan);
     savePlan(plan);
 
-    var minuteOptions = [60, 90, 120, 180, 240].map(function (minutes) {
-      return '<option value="' + minutes + '"' + (plan.dailyMinutes === minutes ? ' selected' : '') + '>' + minutes + ' 分钟</option>';
-    }).join('');
-
     els.main.innerHTML = '<div class="dir">' +
       crumbsHtml([{ name: '学习计划' }]) +
       '<header class="dir-head">' +
-        '<p class="dir-eyebrow">STUDY PLAN · AI</p>' +
+        '<p class="dir-eyebrow">STUDY PLAN</p>' +
         '<h1>学习计划</h1>' +
-        '<p class="dir-lede">在月历里自己决定哪一天、几点做什么；也可以填写科目和考试日期，一键生成周计划。落后自动顺延，并生成每周学习报告。</p>' +
+        '<p class="dir-lede">在月历里自己决定哪一天、几点做什么，按日添加任务；未完成的任务自动顺延，并生成每周学习报告。</p>' +
       '</header>' +
-      '<section class="plan-card plan-gen">' +
-        '<div class="plan-card-head"><h2>AI 周计划</h2><span>未来 7 天 · 自动排程</span></div>' +
-        '<form class="gen-form" id="genForm">' +
-          '<div class="gen-subject-row">' +
-            '<input id="genName" type="text" maxlength="24" placeholder="科目 / 学习目标，如：高等数学" autocomplete="off">' +
-            '<input id="genExam" type="date" aria-label="考试日期（可选）">' +
-            '<button class="btn" type="submit">' + ui.icon('plus') + '添加</button>' +
-          '</div>' +
-          '<div class="gen-options">' +
-            '<label class="gen-label">每天可用时间<select id="genMinutes">' + minuteOptions + '</select></label>' +
-            '<button class="btn btn-primary" id="genRun" type="button">' + ui.icon('play') + '生成周计划</button>' +
-          '</div>' +
-        '</form>' +
-        '<div class="gen-chips" id="genChips"></div>' +
-      '</section>' +
       '<section class="plan-card cal-card">' +
         '<div class="cal-head">' +
           '<div class="cal-title"><h2 id="calTitle"></h2><span id="calMeta"></span></div>' +
@@ -906,12 +845,6 @@
       '</div>' +
       '</div>';
 
-    var genForm = els.main.querySelector('#genForm');
-    var genName = els.main.querySelector('#genName');
-    var genExam = els.main.querySelector('#genExam');
-    var genMinutes = els.main.querySelector('#genMinutes');
-    var genRun = els.main.querySelector('#genRun');
-    var genChips = els.main.querySelector('#genChips');
     var calTitle = els.main.querySelector('#calTitle');
     var calMeta = els.main.querySelector('#calMeta');
     var calGrid = els.main.querySelector('#calGrid');
@@ -932,24 +865,6 @@
     var repRate = els.main.querySelector('#repRate');
     var repBest = els.main.querySelector('#repBest');
     var repNote = els.main.querySelector('#repNote');
-
-    function paintChips() {
-      genChips.innerHTML = plan.subjects.map(function (subject, index) {
-        var meta;
-        if (subject.exam) {
-          var days = Math.ceil((Date.parse(subject.exam) - Date.parse(todayKey())) / 86400000);
-          meta = days > 0 ? '考试 ' + subject.exam.slice(5) + ' · ' + days + ' 天后'
-            : days === 0 ? '考试 ' + subject.exam.slice(5) + ' · 今天' : '考试已过';
-        } else {
-          meta = '长期目标';
-        }
-        return '<span class="gen-chip">' +
-          '<b>' + esc(subject.name) + '</b>' +
-          '<em>' + esc(meta) + '</em>' +
-          '<button type="button" data-remove="' + index + '" aria-label="移除科目">' + ui.icon('close') + '</button>' +
-        '</span>';
-      }).join('') || '<p class="hint">添加科目和考试日期后，点击「生成周计划」自动排程。</p>';
-    }
 
     var view = new Date();
     view.setDate(1);
@@ -1190,59 +1105,6 @@
       paintAll();
     });
 
-    genForm.addEventListener('submit', function (event) {
-      event.preventDefault();
-      var name = genName.value.trim();
-      if (!name) {
-        genName.focus();
-        return;
-      }
-      if (plan.subjects.some(function (subject) { return subject.name === name; })) {
-        ui.toast('该科目已在计划中');
-        return;
-      }
-      var exam = genExam.value;
-      if (exam && exam < todayKey()) {
-        ui.toast('考试日期不能早于今天', 'err');
-        return;
-      }
-      plan.subjects.push({ name: name, exam: exam });
-      savePlan(plan);
-      genName.value = '';
-      genExam.value = '';
-      genName.focus();
-      paintChips();
-    });
-
-    genChips.addEventListener('click', function (event) {
-      var button = event.target.closest('[data-remove]');
-      if (!button) return;
-      plan.subjects.splice(Number(button.getAttribute('data-remove')), 1);
-      savePlan(plan);
-      paintChips();
-    });
-
-    genMinutes.addEventListener('change', function () {
-      plan.dailyMinutes = Number(genMinutes.value) || 120;
-      savePlan(plan);
-    });
-
-    genRun.addEventListener('click', function () {
-      if (!plan.subjects.length) {
-        ui.toast('请先添加至少一个科目', 'err');
-        return;
-      }
-      plan.dailyMinutes = Number(genMinutes.value) || 120;
-      plan.seeded = false;
-      var past = plan.tasks.filter(function (task) {
-        return task.custom || task.done || task.date < todayKey();
-      });
-      plan.tasks = past.concat(buildWeekTasks(plan.subjects, plan.dailyMinutes));
-      savePlan(plan);
-      paintAll();
-      ui.toast('已生成未来 7 天计划');
-    });
-
     rebalanceNote.textContent = moved
       ? '有 ' + moved + ' 项未完成任务落后，已自动顺延到还有余量的日子。'
       : '未完成的任务会在下次打开时自动顺延，并优先安排到还有余量的日子。';
@@ -1317,7 +1179,6 @@
     });
 
     renderTime();
-    paintChips();
     paintAll();
 
     return function () {

@@ -1,7 +1,7 @@
 /* DevToolbox Service Worker
    更新时修改 VERSION，旧缓存会自动清理；skipWaiting 让新版本立即生效。
    注意：烟雾视频不进入缓存，避免离线包过大。 */
-var VERSION = 'v6';
+var VERSION = 'v7';
 var CACHE = 'devtoolbox-' + VERSION;
 
 var CORE = [
@@ -60,10 +60,10 @@ var CORE = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      /* 逐个预缓存：单个资源 404 不会让整个安装失败；
-         线上静态资源是网络优先，缺一个文件只影响该文件离线可用。 */
+      /* 逐个预缓存：单个资源 404 不会让整个安装失败。
+         使用 cache: 'reload' 绕过浏览器 HTTP 缓存，避免把旧版本脚本重新装进缓存。 */
       return Promise.all(CORE.map(function (url) {
-        return cache.add(url).catch(function () {
+        return cache.add(new Request(url, { cache: 'reload' })).catch(function () {
           return null;
         });
       }));
@@ -97,19 +97,19 @@ self.addEventListener('fetch', function (event) {
   if (url.pathname.indexOf('/assets/media/smoke') !== -1 || url.pathname.slice(-4) === '.mp4') return;
   if (request.headers.get('range')) return;
 
-  /* 页面导航：网络优先，断网回退到缓存的首页 */
+  /* 页面导航：网络优先并绕过 HTTP 缓存，断网回退到缓存的首页 */
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(function () {
+      fetch(request, { cache: 'no-store' }).catch(function () {
         return caches.match('./index.html');
       })
     );
     return;
   }
 
-  /* 静态资源：网络优先，失败时用缓存，保证线上更新及时生效 */
+  /* 静态资源：网络优先并绕过 HTTP 缓存，失败时用缓存，保证线上更新立即生效 */
   event.respondWith(
-    fetch(request).then(function (response) {
+    fetch(request, { cache: 'no-store' }).then(function (response) {
       if (response && response.ok && response.type === 'basic') {
         var copy = response.clone();
         caches.open(CACHE).then(function (cache) {

@@ -2559,7 +2559,16 @@
   /* PWA：注册 Service Worker，离线可用；sw.js 的 scope 默认为站点目录 */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* 不支持时忽略 */ });
+      /* updateViaCache: 'none' 保证每次访问都向网络检查 sw.js，不被 HTTP 缓存拖住 */
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { /* 不支持时忽略 */ });
+    });
+
+    /* 新版本 Service Worker 接管后自动刷新一次，避免用户一直看到旧页面；
+       首次安装（原先没有 controller）不刷新。 */
+    var hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController) window.location.reload();
+      hadController = true;
     });
   }
 })();

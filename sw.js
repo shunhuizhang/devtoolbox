@@ -1,7 +1,7 @@
 /* DevToolbox Service Worker
    更新时修改 VERSION，旧缓存会自动清理；skipWaiting 让新版本立即生效。
    注意：烟雾视频不进入缓存，避免离线包过大。 */
-var VERSION = 'v3';
+var VERSION = 'v4';
 var CACHE = 'devtoolbox-' + VERSION;
 
 var CORE = [
@@ -48,7 +48,13 @@ var CORE = [
   './assets/js/tools/group.js',
   './assets/js/tools/finance.js',
   './assets/js/tools/health.js',
-  './assets/js/tools/medical.js'
+  './assets/js/tools/medical.js',
+  './assets/js/tools/imgcompress.js',
+  './assets/js/tools/imgcrop.js',
+  './assets/js/tools/imggrid.js',
+  './assets/js/tools/imgwatermark.js',
+  './assets/js/tools/photo.js',
+  './assets/js/tools/pixel.js'
 ];
 
 self.addEventListener('install', function (event) {

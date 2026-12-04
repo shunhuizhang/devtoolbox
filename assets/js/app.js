@@ -13,7 +13,8 @@
     'color', 'url', 'http', 'chmod', 'snippets',
     'unit', 'statcalc', 'chem',
     'cite', 'wordfreq', 'group',
-    'finance', 'health', 'medical'
+    'finance', 'health', 'medical',
+    'imgcompress', 'imgcrop', 'imggrid', 'imgwatermark', 'photo', 'pixel'
   ];
 
   var CATEGORIES = [
@@ -24,7 +25,8 @@
     { name: '开发辅助', ids: ['color', 'url', 'http', 'chmod', 'snippets'] },
     { name: '数学与科学', ids: ['unit', 'statcalc', 'chem'] },
     { name: '学习与写作', ids: ['cite', 'wordfreq', 'group'] },
-    { name: '生活与健康', ids: ['finance', 'health', 'medical'] }
+    { name: '生活与健康', ids: ['finance', 'health', 'medical'] },
+    { name: '图片处理', ids: ['imgcompress', 'imgcrop', 'imggrid', 'imgwatermark', 'photo', 'pixel'] }
   ];
 
   /* 场景入口：按“我要做什么”组织已有工具，不新增工具 */
@@ -370,7 +372,7 @@
             '<span class="headline-line"><span class="appear appear--mask" style="--d:.62s">收进<em>一个工作台</em>。</span></span>' +
           '</h1>' +
           '<p class="lede appear appear--soft" style="--d:.82s;animation-duration:1.25s">' +
-            'JSON、CSV、哈希、单位换算、文献引用、健康指标等 30 件小工具，覆盖写论文、做实验、备考、数据处理等场景；还有 40 多个 AI 站点与每日学习计划。</p>' +
+            'JSON、CSV、哈希、单位换算、文献引用、健康指标等 ' + tools.length + ' 件小工具，覆盖写论文、做实验、备考、数据处理等场景；还有 40 多个 AI 站点与每日学习计划。</p>' +
           '<div class="hero-actions appear appear--btn" style="--d:.96s">' +
             '<a class="btn btn-primary" href="' + routeUrl('tools') + '" data-route="tools">浏览全部工具' + ui.icon('arrowRight') + '</a>' +
             '<button class="btn" type="button" data-home-search>' + ui.icon('search') + '搜索工具<kbd>Ctrl K</kbd></button>' +

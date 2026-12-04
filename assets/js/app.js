@@ -788,6 +788,12 @@
             '<button type="button" class="cal-nav-btn" data-cal="next" aria-label="下个月">' + ui.icon('chevronRight') + '</button>' +
           '</div>' +
         '</div>' +
+        '<div class="cal-tools">' +
+          '<span class="cal-tools-label">批量清空</span>' +
+          '<button type="button" class="cal-tool" data-clear="today">清空今日</button>' +
+          '<button type="button" class="cal-tool" data-clear="week">清空本周</button>' +
+          '<button type="button" class="cal-tool" data-clear="all">清空全部</button>' +
+        '</div>' +
         '<div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
         '<div class="cal-grid" id="calGrid"></div>' +
         '<p class="hint" id="rebalanceNote"></p>' +
@@ -830,7 +836,10 @@
         '<div class="day-modal-panel" role="dialog" aria-modal="true" aria-labelledby="dayTitle">' +
           '<div class="day-modal-head">' +
             '<div class="day-modal-title"><h2 id="dayTitle">今天</h2><span id="dayMeta"></span></div>' +
-            '<button type="button" class="day-modal-close" data-act="close" aria-label="关闭当天编辑">' + ui.icon('close') + '</button>' +
+            '<div class="day-modal-actions">' +
+              '<button type="button" class="day-modal-clear" data-act="clear-day">清空当天</button>' +
+              '<button type="button" class="day-modal-close" data-act="close" aria-label="关闭当天编辑">' + ui.icon('close') + '</button>' +
+            '</div>' +
           '</div>' +
           '<p class="day-exam" id="dayExam" hidden></p>' +
           '<form class="todo-form" id="todoForm">' +
@@ -853,6 +862,7 @@
     var calMeta = els.main.querySelector('#calMeta');
     var calGrid = els.main.querySelector('#calGrid');
     var calHead = els.main.querySelector('.cal-head');
+    var calTools = els.main.querySelector('.cal-tools');
     var dayTitle = els.main.querySelector('#dayTitle');
     var dayMeta = els.main.querySelector('#dayMeta');
     var dayExam = els.main.querySelector('#dayExam');
@@ -892,6 +902,29 @@
     function closeDay() {
       dayModal.hidden = true;
       document.body.classList.remove('has-day-modal');
+    }
+
+    function clearTasks(list, name) {
+      if (!list.length) {
+        ui.toast('没有可清空的任务');
+        return;
+      }
+      if (!window.confirm('清空' + name + '？共 ' + list.length + ' 项，操作不可撤销。')) return;
+      var removing = list.slice();
+      plan.tasks = plan.tasks.filter(function (task) { return removing.indexOf(task) === -1; });
+      savePlan(plan);
+      paintAll();
+      ui.toast('已清空 ' + removing.length + ' 项任务');
+    }
+
+    function weekKeys() {
+      var base = new Date();
+      var monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() - ((base.getDay() + 6) % 7));
+      var keys = [];
+      for (var i = 0; i < 7; i += 1) {
+        keys.push(dayKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
+      }
+      return keys;
     }
 
     function tasksOn(key) {
@@ -1098,7 +1131,28 @@
     });
 
     dayModal.addEventListener('click', function (event) {
+      if (event.target.closest('[data-act="clear-day"]')) {
+        var date = new Date(selected + 'T00:00:00');
+        clearTasks(tasksOn(selected), (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日的任务');
+        return;
+      }
       if (event.target.closest('[data-act="close"]')) closeDay();
+    });
+
+    calTools.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-clear]');
+      if (!button) return;
+      var scope = button.getAttribute('data-clear');
+      if (scope === 'today') {
+        var key = todayKey();
+        var date = new Date(key + 'T00:00:00');
+        clearTasks(plan.tasks.filter(function (task) { return task.date === key; }), '今天（' + (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日）的任务');
+      } else if (scope === 'week') {
+        var keys = weekKeys();
+        clearTasks(plan.tasks.filter(function (task) { return keys.indexOf(task.date) !== -1; }), '本周的任务');
+      } else {
+        clearTasks(plan.tasks.slice(), '全部任务');
+      }
     });
 
     function onPlanKeydown(event) {

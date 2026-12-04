@@ -2466,6 +2466,37 @@ pre.output.compact {
 
 .cal-nav-btn.cal-prev svg { transform: rotate(180deg); }
 
+.cal-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.cal-tools-label {
+  margin-right: 2px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.cal-tool {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.cal-tool:hover {
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--err-soft);
+}
+
 .cal-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -2725,6 +2756,30 @@ body.has-day-modal { overflow: hidden; }
 }
 
 .day-modal-close svg { width: 14px; height: 14px; }
+
+.day-modal-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+}
+
+.day-modal-clear {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.day-modal-clear:hover {
+  border-color: var(--err);
+  color: var(--err);
+  background: var(--err-soft);
+}
 
 .plan-stats {
   display: grid;

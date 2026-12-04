@@ -715,13 +715,10 @@
   function ensurePlan() {
     var plan = loadPlan();
     if (plan) {
-      /* 清理已下线的自动排程数据：示例任务只保留用户自己添加的，科目清空 */
+      /* 清理旧版自动排程留下的示例任务，保留用户自己添加的任务与考试标记 */
       if (plan.seeded) {
         plan.tasks = plan.tasks.filter(function (task) { return task.custom; });
         plan.seeded = false;
-      }
-      if (plan.subjects && plan.subjects.length) {
-        plan.subjects = [];
       }
       savePlan(plan);
       return plan;
@@ -739,8 +736,10 @@
 
   function rebalancePlan(plan) {
     var today = todayKey();
+    var earliest = offsetKey(-6);
+    /* 只顺延最近 7 天的任务，更早的记录保持原样 */
     var overdue = plan.tasks.filter(function (task) {
-      return !task.done && task.date < today;
+      return !task.done && task.date < today && task.date >= earliest;
     });
     if (!overdue.length) return 0;
 
@@ -984,6 +983,11 @@
             '<button class="btn" type="submit">' + ui.icon('plus') + '添加</button>' +
           '</form>' +
           '<ul class="todo-list" id="dayList"></ul>' +
+          '<div class="exam-editor">' +
+            '<input id="examInput" type="text" maxlength="30" placeholder="添加考试 / 截止日，如：高等数学期末" autocomplete="off" aria-label="考试或截止日名称">' +
+            '<button type="button" class="btn btn-sm" data-act="add-exam">' + ui.icon('plus') + '设为考试日</button>' +
+          '</div>' +
+          '<p class="hint">标记后会在月历显示红色考试提醒，点标签右侧的 × 可以移除。</p>' +
         '</div>' +
       '</div>' +
       '</div>';
@@ -1004,6 +1008,7 @@
     var dayExam = els.main.querySelector('#dayExam');
     var dayList = els.main.querySelector('#dayList');
     var dayModal = els.main.querySelector('#dayModal');
+    var examInput = els.main.querySelector('#examInput');
     var addForm = els.main.querySelector('#todoForm');
     var addInput = els.main.querySelector('#todoInput');
     var addTime = els.main.querySelector('#todoTime');
@@ -1297,7 +1302,9 @@
       }
       if (!window.confirm('导入会覆盖当前的任务、专注记录和设置，确定继续？')) return;
 
-      plan.subjects = Array.isArray(data.plan.subjects) ? data.plan.subjects : [];
+      plan.subjects = Array.isArray(data.plan.subjects) ? data.plan.subjects.filter(function (subject) {
+        return subject && typeof subject.name === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(subject.exam || '');
+      }) : [];
       plan.dailyMinutes = Number(data.plan.dailyMinutes) || 120;
       plan.tasks = data.plan.tasks.filter(function (task) {
         return task && typeof task.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.date || '');
@@ -1551,6 +1558,33 @@
       document.body.classList.remove('has-day-modal');
     }
 
+    function addExam() {
+      var name = examInput.value.trim();
+      if (!name) {
+        examInput.focus();
+        return;
+      }
+      var exists = plan.subjects.some(function (subject) {
+        return subject.exam === selected && subject.name === name;
+      });
+      if (exists) {
+        ui.toast('这一天已经有相同的考试标记');
+        return;
+      }
+      plan.subjects.push({ name: name, exam: selected });
+      savePlan(plan);
+      examInput.value = '';
+      paintAll();
+      ui.toast('已设为考试 / 截止日');
+    }
+
+    examInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        addExam();
+      }
+    });
+
     function clearTasks(list, name) {
       if (!list.length) {
         ui.toast('没有可清空的任务');
@@ -1665,10 +1699,14 @@
       var exams = examsOn(selected);
       if (exams.length) {
         dayExam.hidden = false;
-        dayExam.textContent = '考试提醒：' + exams.map(function (subject) { return subject.name; }).join('、') + '。';
+        dayExam.innerHTML = '<span class="day-exam-label">考试 / 截止</span>' + exams.map(function (subject) {
+          var index = plan.subjects.indexOf(subject);
+          return '<span class="day-exam-chip">' + esc(subject.name) +
+            '<button type="button" data-act="remove-exam" data-index="' + index + '" aria-label="移除考试标记">' + ui.icon('close') + '</button></span>';
+        }).join('');
       } else {
         dayExam.hidden = true;
-        dayExam.textContent = '';
+        dayExam.innerHTML = '';
       }
 
       dayList.innerHTML = dayTasks.length ? dayTasks.map(function (task) {
@@ -1784,6 +1822,21 @@
         clearTasks(tasksOn(selected), (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日的任务');
         return;
       }
+      if (event.target.closest('[data-act="add-exam"]')) {
+        addExam();
+        return;
+      }
+      var removeExam = event.target.closest('[data-act="remove-exam"]');
+      if (removeExam) {
+        var index = Number(removeExam.getAttribute('data-index'));
+        if (index >= 0 && index < plan.subjects.length) {
+          plan.subjects.splice(index, 1);
+          savePlan(plan);
+          paintAll();
+          ui.toast('已移除考试标记');
+        }
+        return;
+      }
       if (event.target.closest('[data-act="close"]')) closeDay();
     });
 
@@ -1834,8 +1887,8 @@
     });
 
     rebalanceNote.textContent = moved
-      ? '有 ' + moved + ' 项未完成任务落后，已自动顺延到还有余量的日子。'
-      : '未完成的任务会在下次打开时自动顺延，并优先安排到还有余量的日子。';
+      ? '有 ' + moved + ' 项最近 7 天的未完成任务落后，已自动顺延到还有余量的日子；更早的记录保持原样。'
+      : '最近 7 天未完成的任务会在下次打开时自动顺延，更早的记录不会被移动。';
 
     /* 番茄专注 */
     var focusTotal = 25 * 60;

@@ -2962,12 +2962,84 @@ pre.output.compact {
 [data-theme="dark"] .cal-dot.dot-c5 { background: #5eead4; }
 
 .day-exam {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   margin: 0 0 10px;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--err-soft);
   color: var(--err);
   font-size: 12px;
+}
+
+.day-exam[hidden] { display: none; }
+
+.day-exam-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.day-exam-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.day-exam-chip button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--err);
+}
+
+.day-exam-chip button:hover { background: var(--err-soft); }
+
+.day-exam-chip svg { width: 10px; height: 10px; }
+
+.exam-editor {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.exam-editor input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.exam-editor input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.exam-editor .btn {
+  flex: none;
+  height: 38px;
 }
 
 .plan-side {
@@ -3412,6 +3484,8 @@ body.has-day-modal { overflow: hidden; }
   .todo-form .todo-time,
   .todo-form select { width: 100%; }
   .todo-form .btn { width: 100%; }
+  .exam-editor { flex-direction: column; }
+  .exam-editor .btn { width: 100%; }
   .todo-del { opacity: 1; }
   .res-link { padding: 6px 9px; }
   .day-modal { align-items: end; padding: 0; }

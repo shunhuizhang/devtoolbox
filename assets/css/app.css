@@ -558,9 +558,7 @@ body.is-home .fog { display: block; }
   position: absolute;
   display: block;
   border-radius: 50%;
-  filter: blur(48px);
-  opacity: 0.85;
-  mix-blend-mode: screen;
+  opacity: 0.72;
   transform: translateZ(0);
   backface-visibility: hidden;
   will-change: transform;
@@ -596,7 +594,6 @@ body.is-home .fog { display: block; }
 [data-theme="light"] .fog span {
   opacity: 0.9;
   mix-blend-mode: normal;
-  filter: blur(48px);
 }
 
 [data-theme="light"] .fog-a {
@@ -623,6 +620,17 @@ body.is-home .fog { display: block; }
 }
 
 body.is-home .hero-photo { display: block; }
+
+/* 低性能设备：停用视频，改用静态海报，避免解码与合成掉帧 */
+html.hero-lite .hero-photo {
+  background: #000 url("../media/smoke-poster.jpg") no-repeat center / cover;
+}
+
+html.hero-lite[data-theme="light"] .hero-photo {
+  background: #fff url("../media/smoke-poster-light.jpg") no-repeat center / cover;
+}
+
+html.hero-lite .hero-photo video { display: none; }
 
 .hero-photo video {
   display: block;

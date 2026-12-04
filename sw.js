@@ -1,7 +1,7 @@
 /* DevToolbox Service Worker
    更新时修改 VERSION，旧缓存会自动清理；skipWaiting 让新版本立即生效。
    注意：烟雾视频不进入缓存，避免离线包过大。 */
-var VERSION = 'v2';
+var VERSION = 'v3';
 var CACHE = 'devtoolbox-' + VERSION;
 
 var CORE = [
@@ -12,6 +12,7 @@ var CORE = [
   './assets/media/icon-192.png',
   './assets/media/icon-512.png',
   './assets/media/smoke-poster.jpg',
+  './assets/media/smoke-poster-light.jpg',
   './assets/js/theme-init.js',
   './assets/js/store.js',
   './assets/js/ui.js',

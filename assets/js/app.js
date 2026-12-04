@@ -2082,12 +2082,68 @@
     var source = els.heroVideo.querySelector('source');
     if (!source) return;
     var target = window.matchMedia('(max-width: 820px)').matches
-      ? 'assets/media/smoke-mobile.mp4?v=2'
-      : 'assets/media/smoke.mp4?v=2';
+      ? 'assets/media/smoke-mobile.mp4?v=4'
+      : 'assets/media/smoke.mp4?v=4';
     if (source.getAttribute('src') !== target) {
       source.src = target;
       els.heroVideo.load();
     }
+  }
+
+  /* 低性能设备自动降级：关闭视频，改用静态海报，避免不掉帧但仍卡顿的情况 */
+  var heroChecked = false;
+
+  function degradeHero() {
+    heroChecked = true;
+    if (document.documentElement.classList.contains('hero-lite')) return;
+    document.documentElement.classList.add('hero-lite');
+    if (els.heroVideo) {
+      try { els.heroVideo.pause(); } catch (e) { /* 忽略 */ }
+    }
+  }
+
+  function heroPerfGuard() {
+    if (heroChecked || !els.heroVideo) return;
+    var conn = navigator.connection || {};
+    if ((navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2 || conn.saveData) {
+      degradeHero();
+      return;
+    }
+    heroChecked = true;
+    var video = els.heroVideo;
+    setTimeout(function () {
+      if (document.hidden || video.paused) {
+        heroChecked = false;
+        return;
+      }
+      var start = 0;
+      var frames = 0;
+      var last = 0;
+      var dropped0 = 0;
+      if (video.getVideoPlaybackQuality) dropped0 = video.getVideoPlaybackQuality().droppedVideoFrames;
+      requestAnimationFrame(function step(t) {
+        /* 切到后台或长卡顿会拉偏统计，重新开一个窗口 */
+        if (last && t - last > 250) {
+          start = 0;
+          frames = 0;
+        }
+        last = t;
+        if (!start) start = t;
+        frames++;
+        var elapsed = t - start;
+        if (elapsed < 1800) {
+          requestAnimationFrame(step);
+          return;
+        }
+        var fps = frames * 1000 / elapsed;
+        var dropped = 0;
+        if (video.getVideoPlaybackQuality) {
+          dropped = video.getVideoPlaybackQuality().droppedVideoFrames - dropped0;
+        }
+        /* 只有明显掉帧（<30fps 或丢帧超过四分之一）才降级，避免误判 */
+        if (fps < 30 || dropped > 15) degradeHero();
+      });
+    }, 1200);
   }
 
   /* ---------------- 选择城市 ---------------- */
@@ -2217,10 +2273,13 @@
     }
 
     if (isHome) {
-      ensureHeroSource();
-      if (els.heroVideo && els.heroVideo.paused) {
-        var playing = els.heroVideo.play();
-        if (playing && playing.catch) playing.catch(function () {});
+      if (!document.documentElement.classList.contains('hero-lite')) {
+        ensureHeroSource();
+        if (els.heroVideo && els.heroVideo.paused) {
+          var playing = els.heroVideo.play();
+          if (playing && playing.catch) playing.catch(function () {});
+        }
+        heroPerfGuard();
       }
     } else if (els.heroVideo && !els.heroVideo.paused) {
       els.heroVideo.pause();

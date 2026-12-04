@@ -898,6 +898,7 @@
         '<p class="dir-lede">在月历里自己决定哪一天、几点做什么，按日添加任务；未完成的任务自动顺延，并生成每周学习报告。</p>' +
       '</header>' +
       '<section class="plan-card weather-card" id="weatherCard"><div id="weatherMain"></div></section>' +
+      '<section class="plan-card demo-card" id="demoBar" hidden></section>' +
       '<section class="plan-card cal-card">' +
         '<div class="cal-head">' +
           '<div class="cal-title"><h2 id="calTitle"></h2><span id="calMeta"></span></div>' +
@@ -950,6 +951,16 @@
           '<p class="hint">完成一轮就休息 5 分钟，专注轮数会计入今日概览。</p>' +
         '</section>' +
       '</div>' +
+      '<section class="plan-card data-card" id="dataCard">' +
+        '<div class="plan-card-head"><h2>数据与分享</h2><span>本地保存</span></div>' +
+        '<p class="hint">任务和专注记录保存在浏览器本地。可以导出备份、换设备导入，或生成本周学习报告图。</p>' +
+        '<div class="data-actions">' +
+          '<button type="button" class="btn" data-act="export">导出 JSON</button>' +
+          '<button type="button" class="btn" data-act="import">导入 JSON</button>' +
+          '<button type="button" class="btn btn-primary" data-act="report">生成本周报告图</button>' +
+          '<input type="file" id="importFile" accept=".json,application/json" hidden>' +
+        '</div>' +
+      '</section>' +
       '<div class="day-modal" id="dayModal" hidden>' +
         '<div class="day-modal-backdrop" data-act="close"></div>' +
         '<div class="day-modal-panel" role="dialog" aria-modal="true" aria-labelledby="dayTitle">' +
@@ -980,6 +991,9 @@
     var weatherCard = els.main.querySelector('#weatherCard');
     var weatherMain = els.main.querySelector('#weatherMain');
     var weatherAbort = null;
+    var demoBar = els.main.querySelector('#demoBar');
+    var dataCard = els.main.querySelector('#dataCard');
+    var importFile = els.main.querySelector('#importFile');
     var calTitle = els.main.querySelector('#calTitle');
     var calMeta = els.main.querySelector('#calMeta');
     var calGrid = els.main.querySelector('#calGrid');
@@ -1116,6 +1130,416 @@
     });
 
     renderWeather();
+
+    /* ---------------- 示例数据 ---------------- */
+    function paintDemoBar() {
+      if (plan.demo) {
+        demoBar.hidden = false;
+        demoBar.innerHTML = '<div class="demo-bar">' +
+          '<div class="demo-copy"><b>示例数据<span class="demo-tag">DEMO</span></b>' +
+            '<span>月历、周报和连续天数正在展示示例效果，清除后不会影响你自己添加的内容。</span></div>' +
+          '<div class="demo-actions"><button type="button" class="btn demo-clear" data-act="clear-demo">清除示例数据</button></div>' +
+        '</div>';
+        return;
+      }
+      if (plan.tasks.length) {
+        demoBar.hidden = true;
+        demoBar.innerHTML = '';
+        return;
+      }
+      demoBar.hidden = false;
+      demoBar.innerHTML = '<div class="demo-bar">' +
+        '<div class="demo-copy"><b>第一次使用？</b>' +
+          '<span>一键生成 6 条本周任务和几条专注记录，30 秒看到月历、周报和连续天数的完整效果。</span></div>' +
+        '<div class="demo-actions"><button type="button" class="btn btn-primary" data-act="demo">一键体验示例</button></div>' +
+      '</div>';
+    }
+
+    function startDemo() {
+      if (plan.demo) return;
+      var today = todayKey();
+      var specs = [
+        { subject: '高等数学', title: '高等数学 · 极限与导数复习', date: offsetKey(-3), time: '19:00', minutes: 60, done: true },
+        { subject: '大学英语', title: '大学英语 · 精读 Unit 3', date: offsetKey(-2), time: '08:30', minutes: 45, done: true },
+        { subject: '数据结构', title: '数据结构 · 二叉树练习', date: offsetKey(-1), time: '14:00', minutes: 60, done: true },
+        { subject: '高等数学', title: '高等数学 · 错题整理', date: today, time: '09:00', minutes: 45, done: true },
+        { subject: '大学英语', title: '大学英语 · 听力训练', date: today, time: '20:00', minutes: 30, done: false },
+        { subject: '专业课', title: '专业课 · 本周笔记复盘', date: offsetKey(1), time: '10:00', minutes: 60, done: false }
+      ];
+
+      specs.forEach(function (spec) {
+        plan.tasks.push({
+          id: planId(),
+          subject: spec.subject,
+          title: spec.title,
+          date: spec.date,
+          time: spec.time,
+          minutes: spec.minutes,
+          done: spec.done,
+          custom: false,
+          demo: true
+        });
+      });
+
+      var log = store.get('focusLog', []);
+      if (!Array.isArray(log)) log = [];
+      [
+        { d: offsetKey(-3), h: 19, m: 25 },
+        { d: offsetKey(-2), h: 20, m: 25 },
+        { d: offsetKey(-1), h: 21, m: 30 },
+        { d: today, h: 8, m: 25 }
+      ].forEach(function (entry) {
+        log.push({ d: entry.d, h: entry.h, m: entry.m, demo: true });
+      });
+      if (log.length > 500) log = log.slice(log.length - 500);
+      store.set('focusLog', log);
+
+      var days = store.get('studyDays', []);
+      if (!Array.isArray(days)) days = [];
+      var addedDays = [];
+      [offsetKey(-3), offsetKey(-2), offsetKey(-1), today].forEach(function (key) {
+        if (days.indexOf(key) === -1) {
+          days.push(key);
+          addedDays.push(key);
+        }
+      });
+      store.set('studyDays', days);
+
+      var addedFocus = 2;
+      store.set(focusKey(), focusCount() + addedFocus);
+
+      plan.demo = { addedDays: addedDays, focusAdded: addedFocus };
+      savePlan(plan);
+      selected = today;
+      paintAll();
+      ui.toast('已生成示例数据，可随时清除');
+    }
+
+    function clearDemo() {
+      if (!plan.demo) return;
+      var demo = plan.demo;
+      plan.tasks = plan.tasks.filter(function (task) { return !task.demo; });
+      plan.demo = null;
+      savePlan(plan);
+
+      var log = store.get('focusLog', []);
+      if (Array.isArray(log)) {
+        store.set('focusLog', log.filter(function (entry) { return !entry.demo; }));
+      }
+      var days = store.get('studyDays', []);
+      if (Array.isArray(days) && demo.addedDays && demo.addedDays.length) {
+        store.set('studyDays', days.filter(function (day) { return demo.addedDays.indexOf(day) === -1; }));
+      }
+      if (demo.focusAdded) {
+        store.set(focusKey(), Math.max(0, focusCount() - demo.focusAdded));
+      }
+      paintAll();
+      ui.toast('已清除示例数据');
+    }
+
+    demoBar.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-act]');
+      if (!button) return;
+      var action = button.getAttribute('data-act');
+      if (action === 'demo') startDemo();
+      else if (action === 'clear-demo') clearDemo();
+    });
+
+    /* ---------------- 导出 / 导入 / 报告图 ---------------- */
+    function exportPlan() {
+      var counts = {};
+      try {
+        Object.keys(localStorage).forEach(function (key) {
+          if (key.indexOf('dtb:focus:') === 0) {
+            counts[key.slice(4)] = store.get(key.slice(4), 0);
+          }
+        });
+      } catch (e) { /* 忽略读取失败 */ }
+
+      if (plan.demo && plan.demo.focusAdded) {
+        var key = focusKey();
+        if (counts[key] > 0) counts[key] = Math.max(0, counts[key] - plan.demo.focusAdded);
+      }
+
+      var demoDays = plan.demo && plan.demo.addedDays ? plan.demo.addedDays : [];
+      var payload = {
+        app: 'DevToolbox',
+        kind: 'study-plan',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        plan: {
+          subjects: plan.subjects,
+          dailyMinutes: plan.dailyMinutes,
+          tasks: plan.tasks.filter(function (task) { return !task.demo; })
+        },
+        focusLog: (store.get('focusLog', []) || []).filter(function (entry) { return !entry.demo; }),
+        studyDays: (store.get('studyDays', []) || []).filter(function (day) { return demoDays.indexOf(day) === -1; }),
+        focusCounts: counts,
+        weatherCity: savedCity()
+      };
+
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'devtoolbox-plan-' + todayKey() + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      ui.toast('学习计划已导出');
+    }
+
+    function importPlan(data) {
+      if (!data || data.kind !== 'study-plan' || !data.plan || !Array.isArray(data.plan.tasks)) {
+        ui.toast('不是有效的学习计划备份', 'err');
+        return;
+      }
+      if (!window.confirm('导入会覆盖当前的任务、专注记录和设置，确定继续？')) return;
+
+      plan.subjects = Array.isArray(data.plan.subjects) ? data.plan.subjects : [];
+      plan.dailyMinutes = Number(data.plan.dailyMinutes) || 120;
+      plan.tasks = data.plan.tasks.filter(function (task) {
+        return task && typeof task.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.date || '');
+      }).map(function (task) {
+        return {
+          id: task.id || planId(),
+          subject: task.subject || '自定',
+          title: task.title,
+          date: task.date,
+          time: task.time || '',
+          minutes: Number(task.minutes) || 30,
+          done: Boolean(task.done),
+          custom: Boolean(task.custom)
+        };
+      });
+      plan.seeded = false;
+      plan.demo = null;
+      savePlan(plan);
+
+      store.set('focusLog', Array.isArray(data.focusLog) ? data.focusLog.slice(-500) : []);
+      store.set('studyDays', Array.isArray(data.studyDays) ? data.studyDays : []);
+
+      try {
+        Object.keys(localStorage).forEach(function (key) {
+          if (key.indexOf('dtb:focus:') === 0) localStorage.removeItem(key);
+        });
+      } catch (e) { /* 忽略清理失败 */ }
+      if (data.focusCounts && typeof data.focusCounts === 'object') {
+        Object.keys(data.focusCounts).forEach(function (key) {
+          var value = Number(data.focusCounts[key]);
+          if (value > 0) store.set(key, value);
+        });
+      }
+
+      if (data.weatherCity && typeof data.weatherCity.name === 'string' && typeof data.weatherCity.query === 'string') {
+        store.set('weatherCity', data.weatherCity);
+      }
+
+      paintAll();
+      renderWeather();
+      ui.toast('学习计划已导入');
+    }
+
+    function focusBars() {
+      var log = store.get('focusLog', []);
+      if (!Array.isArray(log)) log = [];
+      var bars = [];
+      for (var i = 6; i >= 0; i -= 1) {
+        var key = offsetKey(-i);
+        var minutes = log.filter(function (entry) {
+          return entry && entry.d === key;
+        }).reduce(function (sum, entry) { return sum + (Number(entry.m) || 0); }, 0);
+        var date = new Date(key + 'T00:00:00');
+        bars.push({ key: key, label: '日一二三四五六'.charAt(date.getDay()), minutes: minutes });
+      }
+      return bars;
+    }
+
+    function canvasRoundRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function generateReportImage() {
+      var report = planReport(plan);
+      var bars = focusBars();
+      var canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      canvas.height = 1350;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) {
+        ui.toast('当前浏览器不支持生成图片', 'err');
+        return;
+      }
+
+      var accent = '#b3245e';
+      var ink = '#1b141a';
+      var muted = '#8b7c85';
+      var font = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+
+      ctx.fillStyle = '#fff7fb';
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      var glow = ctx.createRadialGradient(880, 120, 0, 880, 120, 760);
+      glow.addColorStop(0, 'rgba(231, 166, 194, 0.4)');
+      glow.addColorStop(1, 'rgba(255, 247, 251, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      ctx.fillStyle = accent;
+      ctx.font = '600 24px ' + font;
+      ctx.fillText('DEVTOOLBOX · STUDY REPORT', 90, 120);
+
+      ctx.fillStyle = ink;
+      ctx.font = '700 76px ' + font;
+      ctx.fillText('本周学习报告', 90, 226);
+
+      var start = new Date(offsetKey(-6) + 'T00:00:00');
+      var end = new Date(todayKey() + 'T00:00:00');
+      ctx.fillStyle = muted;
+      ctx.font = '400 28px ' + font;
+      ctx.fillText((start.getMonth() + 1) + ' 月 ' + start.getDate() + ' 日 – ' + (end.getMonth() + 1) + ' 月 ' + end.getDate() + ' 日', 90, 278);
+
+      ctx.fillStyle = '#ffffff';
+      canvasRoundRect(ctx, 90, 330, 900, 240, 28);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(179, 36, 94, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = accent;
+      ctx.font = '700 116px ' + font;
+      ctx.fillText(report.rate + '%', 140, 470);
+      ctx.fillStyle = muted;
+      ctx.font = '400 28px ' + font;
+      ctx.fillText('近 7 天任务完成率', 146, 520);
+
+      ctx.strokeStyle = 'rgba(27, 20, 26, 0.1)';
+      ctx.beginPath();
+      ctx.moveTo(560, 380);
+      ctx.lineTo(560, 520);
+      ctx.stroke();
+
+      var hours = report.minutes >= 60 ? (Math.round(report.minutes / 6) / 10) + ' h' : report.minutes + ' 分';
+      ctx.fillStyle = ink;
+      ctx.font = '700 54px ' + font;
+      ctx.fillText(hours, 620, 438);
+      ctx.fillStyle = muted;
+      ctx.font = '400 26px ' + font;
+      ctx.fillText('学习时长', 622, 480);
+
+      ctx.fillStyle = ink;
+      ctx.font = '700 54px ' + font;
+      ctx.fillText(report.done + ' / ' + report.recent, 800, 438);
+      ctx.fillStyle = muted;
+      ctx.font = '400 26px ' + font;
+      ctx.fillText('完成任务', 802, 480);
+
+      ctx.fillStyle = ink;
+      ctx.font = '600 30px ' + font;
+      ctx.fillText('近 7 天专注时长', 90, 660);
+
+      var maxMinutes = Math.max.apply(null, bars.map(function (bar) { return bar.minutes; }).concat([60]));
+      var chartX = 90;
+      var chartH = 280;
+      var baseline = 990;
+      var chartW = 900;
+      var barGap = 26;
+      var barW = (chartW - barGap * 6) / 7;
+
+      ctx.strokeStyle = 'rgba(27, 20, 26, 0.08)';
+      ctx.lineWidth = 2;
+      for (var g = 0; g <= 3; g += 1) {
+        var gy = baseline - (chartH / 3) * g;
+        ctx.beginPath();
+        ctx.moveTo(chartX, gy);
+        ctx.lineTo(chartX + chartW, gy);
+        ctx.stroke();
+      }
+
+      bars.forEach(function (bar, index) {
+        var barHeight = bar.minutes ? Math.max(10, (bar.minutes / maxMinutes) * chartH) : 6;
+        var x = chartX + index * (barW + barGap);
+        var y = baseline - barHeight;
+        ctx.fillStyle = bar.minutes ? 'rgba(179, 36, 94, 0.82)' : 'rgba(179, 36, 94, 0.12)';
+        canvasRoundRect(ctx, x, y, barW, barHeight, 8);
+        ctx.fill();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = muted;
+        ctx.font = '400 24px ' + font;
+        ctx.fillText(bar.label, x + barW / 2, baseline + 42);
+        if (bar.minutes) {
+          ctx.fillStyle = ink;
+          ctx.font = '600 22px ' + font;
+          ctx.fillText(String(bar.minutes), x + barW / 2, y - 14);
+        }
+      });
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#4c3f46';
+      ctx.font = '500 28px ' + font;
+      ctx.fillText('最佳时段：' + (report.best ? report.best.label + ' ' + report.best.range : '暂无专注记录'), 90, 1110);
+      ctx.fillText('连续学习 ' + studyStreak() + ' 天    ·    专注 ' + focusCount() + ' 轮', 90, 1160);
+
+      ctx.fillStyle = muted;
+      ctx.font = '400 24px ' + font;
+      ctx.fillText('DevToolbox · 大学生 AI 学习工作台', 90, 1240);
+      ctx.fillText('生成于 ' + todayKey(), 90, 1280);
+
+      function save(blob) {
+        var url = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'devtoolbox-report-' + todayKey() + '.png';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        if (blob) window.setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        ui.toast('本周报告图已生成');
+      }
+
+      if (canvas.toBlob) canvas.toBlob(save, 'image/png');
+      else save(null);
+    }
+
+    dataCard.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-act]');
+      if (!button) return;
+      var action = button.getAttribute('data-act');
+      if (action === 'export') exportPlan();
+      else if (action === 'import') importFile.click();
+      else if (action === 'report') generateReportImage();
+    });
+
+    importFile.addEventListener('change', function () {
+      var file = importFile.files && importFile.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          importPlan(JSON.parse(String(reader.result)));
+        } catch (e) {
+          ui.toast('文件解析失败，请选择导出的 JSON', 'err');
+        }
+        importFile.value = '';
+      };
+      reader.onerror = function () {
+        ui.toast('文件读取失败', 'err');
+        importFile.value = '';
+      };
+      reader.readAsText(file);
+    });
 
     function openDay() {
       dayModal.hidden = false;
@@ -1294,6 +1718,7 @@
     }
 
     function paintAll() {
+      paintDemoBar();
       paintCalendar();
       paintStats();
       paintReport();

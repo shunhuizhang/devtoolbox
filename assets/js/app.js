@@ -1221,6 +1221,19 @@
   }
 
   /* ---------------- 路由渲染 ---------------- */
+  function ensureHeroSource() {
+    if (!els.heroVideo) return;
+    var source = els.heroVideo.querySelector('source');
+    if (!source) return;
+    var target = window.matchMedia('(max-width: 820px)').matches
+      ? 'assets/media/smoke-mobile.mp4'
+      : 'assets/media/smoke.mp4';
+    if (source.getAttribute('src') !== target) {
+      source.src = target;
+      els.heroVideo.load();
+    }
+  }
+
   function applyRoute() {
     var route = readRoute();
     var isHome = route === '';
@@ -1256,6 +1269,7 @@
     }
 
     if (isHome) {
+      ensureHeroSource();
       if (els.heroVideo && els.heroVideo.paused) {
         var playing = els.heroVideo.play();
         if (playing && playing.catch) playing.catch(function () {});
@@ -1526,14 +1540,6 @@
   }
 
   DTB.refreshChrome = updateStorage;
-
-  if (els.heroVideo) {
-    var heroSource = els.heroVideo.querySelector('source');
-    if (heroSource && window.matchMedia('(max-width: 820px)').matches) {
-      heroSource.src = 'assets/media/smoke-mobile.mp4';
-      els.heroVideo.load();
-    }
-  }
 
   applyTheme();
   bindEvents();

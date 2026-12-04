@@ -368,8 +368,8 @@
           '<p class="badge appear appear--pop" style="--d:.22s">' + SPARKLE +
             tools.length + ' 件工具 · ' + aiTotal + ' 个 AI 站点 · 学习专区</p>' +
           '<h1>' +
-            '<span class="headline-line"><span class="appear appear--mask" style="--d:.42s">工具、AI 与学习，</span></span>' +
-            '<span class="headline-line"><span class="appear appear--mask" style="--d:.62s">收进<em>一个工作台</em>。</span></span>' +
+            '<span class="headline-line"><span class="appear appear--mask" style="--d:.42s">写论文、做实验、备考，</span></span>' +
+            '<span class="headline-line"><span class="appear appear--mask" style="--d:.62s">都在<em>一个工作台</em>。</span></span>' +
           '</h1>' +
           '<p class="lede appear appear--soft" style="--d:.82s;animation-duration:1.25s">' +
             'JSON、CSV、哈希、单位换算、文献引用、健康指标等 ' + tools.length + ' 件小工具，覆盖写论文、做实验、备考、数据处理等场景；还有 40 多个 AI 站点与每日学习计划。</p>' +

@@ -1,7 +1,7 @@
 /* DevToolbox Service Worker
    更新时修改 VERSION，旧缓存会自动清理；skipWaiting 让新版本立即生效。
    注意：烟雾视频不进入缓存，避免离线包过大。 */
-var VERSION = 'v5';
+var VERSION = 'v6';
 var CACHE = 'devtoolbox-' + VERSION;
 
 var CORE = [

@@ -63,7 +63,7 @@
               '</label>' +
               '<div class="calc">' +
                 '<div class="calc-row"><span>输出尺寸</span><b id="cropOutSize">—</b></div>' +
-                '<div class="calc-row"><span>图片原始尺寸</span><b id="cropNaturalSize">—</b></div>' +
+                '<div class="calc-row"><span>处理尺寸</span><b id="cropNaturalSize">—</b></div>' +
               '</div>' +
               '<div class="toolbar-row">' +
                 '<button class="btn btn-primary" type="button" id="cropSave" disabled>导出裁剪结果</button>' +
@@ -151,32 +151,23 @@
           return;
         }
 
-        var reader = new FileReader();
-        reader.onload = function () {
-          var dataUrl = String(reader.result);
-          var image = new Image();
-          image.onload = function () {
-            state.img = image;
-            state.name = file.name.replace(/\.[^.]+$/, '') || 'image';
-            img.src = dataUrl;
-            stage.hidden = false;
-            pickBtn.hidden = false;
-            saveBtn.disabled = false;
-            meta.textContent = file.name + ' · ' + ui.formatBytes(file.size);
-            naturalSize.textContent = image.naturalWidth + ' × ' + image.naturalHeight + ' px';
-            window.requestAnimationFrame(function () {
-              resetBox();
-            });
-          };
-          image.onerror = function () {
-            ui.toast('图片解析失败，请换一张', 'err');
-          };
-          image.src = dataUrl;
-        };
-        reader.onerror = function () {
-          ui.toast('读取图片失败', 'err');
-        };
-        reader.readAsDataURL(file);
+        ui.readImage(file, function (data) {
+          state.img = data.img;
+          state.name = file.name.replace(/\.[^.]+$/, '') || 'image';
+          img.src = data.dataUrl;
+          stage.hidden = false;
+          pickBtn.hidden = false;
+          saveBtn.disabled = false;
+          meta.textContent = file.name + ' · ' + ui.formatBytes(file.size) +
+            (data.scaled ? ' · 原图 ' + data.originalWidth + ' × ' + data.originalHeight + '，已自动缩小' : '');
+          if (data.scaled) ui.toast('图片超过 ' + ui.MAX_IMAGE_EDGE + 'px，已自动等比缩小');
+          naturalSize.textContent = data.width + ' × ' + data.height + ' px';
+          window.requestAnimationFrame(function () {
+            resetBox();
+          });
+        }, function (message) {
+          ui.toast(message, 'err');
+        });
       }
 
       input.addEventListener('change', function () {

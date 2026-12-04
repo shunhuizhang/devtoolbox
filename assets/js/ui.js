@@ -131,6 +131,77 @@
     return '<div class="empty"><strong>' + escapeHtml(title) + '</strong>' + escapeHtml(desc) + '</div>';
   }
 
+  /* 图片处理统一入口：读取文件，超过最大边长时等比缩小，避免超大图建 Canvas 时占满内存 */
+  var MAX_IMAGE_EDGE = 4096;
+
+  function readImage(file, onLoad, onError) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var originalUrl = String(reader.result);
+      var image = new Image();
+      image.onload = function () {
+        var nw = image.naturalWidth;
+        var nh = image.naturalHeight;
+        var scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(nw, nh));
+        if (scale >= 1) {
+          onLoad({
+            img: image,
+            dataUrl: originalUrl,
+            width: nw,
+            height: nh,
+            originalWidth: nw,
+            originalHeight: nh,
+            scaled: false
+          });
+          return;
+        }
+
+        var w = Math.max(1, Math.round(nw * scale));
+        var h = Math.max(1, Math.round(nh * scale));
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        if (!ctx) {
+          onError('当前浏览器不支持画布处理');
+          return;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, 0, 0, w, h);
+
+        /* PNG / WebP 保留透明通道，其余用 JPEG 控制内存 */
+        var keepAlpha = file.type === 'image/png' || file.type === 'image/webp';
+        var scaledUrl = keepAlpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.92);
+        var small = new Image();
+        small.onload = function () {
+          onLoad({
+            img: small,
+            dataUrl: scaledUrl,
+            width: w,
+            height: h,
+            originalWidth: nw,
+            originalHeight: nh,
+            scaled: true
+          });
+        };
+        small.onerror = function () {
+          onError('图片缩放失败，请换一张');
+        };
+        small.src = scaledUrl;
+      };
+      image.onerror = function () {
+        onError('图片解析失败，请换一张');
+      };
+      image.src = originalUrl;
+    };
+    reader.onerror = function () {
+      onError('读取图片失败');
+    };
+    reader.readAsDataURL(file);
+  }
+
   function bindDraft(node, toolId, onChange) {
     var saved = DTB.store.draft(toolId);
     if (saved) node.value = saved;
@@ -151,6 +222,8 @@
     debounce: debounce,
     formatBytes: formatBytes,
     emptyState: emptyState,
-    bindDraft: bindDraft
+    bindDraft: bindDraft,
+    readImage: readImage,
+    MAX_IMAGE_EDGE: MAX_IMAGE_EDGE
   };
 })();

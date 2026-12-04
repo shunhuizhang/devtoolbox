@@ -134,8 +134,8 @@
             outH = h;
             outW = keep.checked ? Math.max(1, Math.round(h * nw / nh)) : nw;
           }
-          outW = clamp(outW, 1, 20000);
-          outH = clamp(outH, 1, 20000);
+          outW = clamp(outW, 1, ui.MAX_IMAGE_EDGE);
+          outH = clamp(outH, 1, ui.MAX_IMAGE_EDGE);
         }
 
         var canvas = document.createElement('canvas');
@@ -210,34 +210,25 @@
           return;
         }
 
-        var reader = new FileReader();
-        reader.onload = function () {
-          var dataUrl = String(reader.result);
-          var image = new Image();
-          image.onload = function () {
-            imgEl = image;
-            fileRef = file;
-            baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
-            previewImg.src = dataUrl;
-            preview.hidden = false;
-            pickBtn.hidden = false;
-            widthInput.value = image.naturalWidth;
-            heightInput.value = image.naturalHeight;
-            meta.textContent = file.name + ' · ' + ui.formatBytes(file.size) + ' · ' +
-              image.naturalWidth + ' × ' + image.naturalHeight + ' px';
-            clearResult();
-            syncSizeFields();
-            run();
-          };
-          image.onerror = function () {
-            ui.toast('图片解析失败，请换一张', 'err');
-          };
-          image.src = dataUrl;
-        };
-        reader.onerror = function () {
-          ui.toast('读取图片失败', 'err');
-        };
-        reader.readAsDataURL(file);
+        ui.readImage(file, function (data) {
+          imgEl = data.img;
+          fileRef = file;
+          baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+          previewImg.src = data.dataUrl;
+          preview.hidden = false;
+          pickBtn.hidden = false;
+          widthInput.value = data.width;
+          heightInput.value = data.height;
+          meta.textContent = file.name + ' · ' + ui.formatBytes(file.size) + ' · ' +
+            data.width + ' × ' + data.height + ' px' +
+            (data.scaled ? '（原图 ' + data.originalWidth + ' × ' + data.originalHeight + '，已自动缩小）' : '');
+          if (data.scaled) ui.toast('图片超过 ' + ui.MAX_IMAGE_EDGE + 'px，已自动等比缩小');
+          clearResult();
+          syncSizeFields();
+          run();
+        }, function (message) {
+          ui.toast(message, 'err');
+        });
       }
 
       input.addEventListener('change', function () {

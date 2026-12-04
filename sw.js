@@ -1,7 +1,7 @@
 /* DevToolbox Service Worker
    更新时修改 VERSION，旧缓存会自动清理；skipWaiting 让新版本立即生效。
    注意：烟雾视频不进入缓存，避免离线包过大。 */
-var VERSION = 'v4';
+var VERSION = 'v5';
 var CACHE = 'devtoolbox-' + VERSION;
 
 var CORE = [
@@ -60,7 +60,13 @@ var CORE = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll(CORE);
+      /* 逐个预缓存：单个资源 404 不会让整个安装失败；
+         线上静态资源是网络优先，缺一个文件只影响该文件离线可用。 */
+      return Promise.all(CORE.map(function (url) {
+        return cache.add(url).catch(function () {
+          return null;
+        });
+      }));
     }).then(function () {
       return self.skipWaiting();
     })

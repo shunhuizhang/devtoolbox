@@ -120,33 +120,24 @@
           return;
         }
 
-        var reader = new FileReader();
-        reader.onload = function () {
-          var dataUrl = String(reader.result);
-          var image = new Image();
-          image.onload = function () {
-            state.img = image;
-            state.name = file.name.replace(/\.[^.]+$/, '') || 'image';
-            state.slices = [];
-            img.src = dataUrl;
-            stage.hidden = false;
-            pickBtn.hidden = false;
-            runBtn.disabled = false;
-            resultPane.hidden = true;
-            slicesBox.innerHTML = '';
-            drawLines();
-            meta.textContent = file.name + ' · ' + ui.formatBytes(file.size) + ' · ' +
-              image.naturalWidth + ' × ' + image.naturalHeight + ' px';
-          };
-          image.onerror = function () {
-            ui.toast('图片解析失败，请换一张', 'err');
-          };
-          image.src = dataUrl;
-        };
-        reader.onerror = function () {
-          ui.toast('读取图片失败', 'err');
-        };
-        reader.readAsDataURL(file);
+        ui.readImage(file, function (data) {
+          state.img = data.img;
+          state.name = file.name.replace(/\.[^.]+$/, '') || 'image';
+          state.slices = [];
+          img.src = data.dataUrl;
+          stage.hidden = false;
+          pickBtn.hidden = false;
+          runBtn.disabled = false;
+          resultPane.hidden = true;
+          slicesBox.innerHTML = '';
+          drawLines();
+          meta.textContent = file.name + ' · ' + ui.formatBytes(file.size) + ' · ' +
+            data.width + ' × ' + data.height + ' px' +
+            (data.scaled ? '（原图 ' + data.originalWidth + ' × ' + data.originalHeight + '，已自动缩小）' : '');
+          if (data.scaled) ui.toast('图片超过 ' + ui.MAX_IMAGE_EDGE + 'px，已自动等比缩小');
+        }, function (message) {
+          ui.toast(message, 'err');
+        });
       }
 
       function generate() {

@@ -331,7 +331,7 @@
   }
 
   function renderHome() {
-    document.title = 'DevToolbox · 开发者工具箱';
+    document.title = 'DevToolbox · 大学生 AI 学习工作台';
 
     els.main.innerHTML = '<div class="home">' +
       '<section class="hero">' +
@@ -521,22 +521,6 @@
     return dayKey(new Date());
   }
 
-  function todoKey() {
-    return 'studentTodo:' + todayKey();
-  }
-
-  function loadTodos() {
-    var list = store.get(todoKey(), []);
-    if (!Array.isArray(list)) return [];
-    return list.filter(function (item) {
-      return item && typeof item.text === 'string';
-    });
-  }
-
-  function saveTodos(list) {
-    store.set(todoKey(), list);
-  }
-
   function markStudyDay() {
     var days = store.get('studyDays', []);
     if (!Array.isArray(days)) days = [];
@@ -572,6 +556,182 @@
     return typeof value === 'number' && value > 0 ? value : 0;
   }
 
+  /* ---------------- 学习计划数据 ---------------- */
+  function offsetKey(days) {
+    var date = new Date();
+    date.setDate(date.getDate() + days);
+    return dayKey(date);
+  }
+
+  function planId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function loadPlan() {
+    var plan = store.get('plan', null);
+    if (!plan || typeof plan !== 'object') return null;
+    if (!Array.isArray(plan.subjects) || !Array.isArray(plan.tasks)) return null;
+    if (!plan.dailyMinutes) plan.dailyMinutes = 120;
+    return plan;
+  }
+
+  function savePlan(plan) {
+    store.set('plan', plan);
+  }
+
+  function todayPending() {
+    var plan = loadPlan();
+    if (!plan) return 0;
+    var today = todayKey();
+    return plan.tasks.filter(function (task) {
+      return task.date === today && !task.done;
+    }).length;
+  }
+
+  function buildWeekTasks(subjects, dailyMinutes) {
+    var tasks = [];
+    var slotsPerDay = Math.max(1, Math.round(dailyMinutes / 45));
+    var slotMinutes = Math.max(15, Math.round(dailyMinutes / slotsPerDay));
+    var rounds = {};
+    var order = subjects.slice().sort(function (a, b) {
+      return (a.exam || '9999-12-31') < (b.exam || '9999-12-31') ? -1 : 1;
+    });
+
+    order.forEach(function (subject) { rounds[subject.name] = 0; });
+
+    for (var i = 0; i < 7; i++) {
+      var key = offsetKey(i);
+      var used = {};
+      var valid = order.filter(function (subject) {
+        return !subject.exam || subject.exam >= key;
+      });
+      if (!valid.length) valid = order.slice();
+
+      for (var slot = 0; slot < slotsPerDay; slot++) {
+        var subject = null;
+        for (var k = 0; k < valid.length; k++) {
+          var candidate = valid[(slot + i + k) % valid.length];
+          if ((used[candidate.name] || 0) < 2) {
+            subject = candidate;
+            break;
+          }
+        }
+        if (!subject) break;
+        used[subject.name] = (used[subject.name] || 0) + 1;
+        rounds[subject.name] = (rounds[subject.name] || 0) + 1;
+        tasks.push({
+          id: planId(),
+          subject: subject.name,
+          title: subject.name + ' · 第 ' + rounds[subject.name] + ' 轮学习',
+          date: key,
+          minutes: slotMinutes,
+          done: false
+        });
+      }
+    }
+    return tasks;
+  }
+
+  function ensurePlan() {
+    var plan = loadPlan();
+    if (plan) return plan;
+
+    var subjects = [
+      { name: '高等数学', exam: offsetKey(10) },
+      { name: '大学英语', exam: offsetKey(17) },
+      { name: '数据结构', exam: '' }
+    ];
+    plan = {
+      subjects: subjects,
+      dailyMinutes: 120,
+      tasks: buildWeekTasks(subjects, 120),
+      seeded: true
+    };
+    savePlan(plan);
+    return plan;
+  }
+
+  function rebalancePlan(plan) {
+    var today = todayKey();
+    var overdue = plan.tasks.filter(function (task) {
+      return !task.done && task.date < today;
+    });
+    if (!overdue.length) return 0;
+
+    var capacity = plan.dailyMinutes || 120;
+    var usage = {};
+    plan.tasks.forEach(function (task) {
+      if (!task.done && task.date >= today && task.date <= offsetKey(6)) {
+        usage[task.date] = (usage[task.date] || 0) + task.minutes;
+      }
+    });
+
+    overdue.sort(function (a, b) { return b.minutes - a.minutes; });
+    overdue.forEach(function (task) {
+      var target = offsetKey(6);
+      for (var i = 0; i < 7; i++) {
+        var key = offsetKey(i);
+        if ((usage[key] || 0) + task.minutes <= capacity) {
+          target = key;
+          break;
+        }
+      }
+      task.date = target;
+      usage[target] = (usage[target] || 0) + task.minutes;
+    });
+    return overdue.length;
+  }
+
+  function addFocusLog(minutes) {
+    var log = store.get('focusLog', []);
+    if (!Array.isArray(log)) log = [];
+    log.push({ d: todayKey(), h: new Date().getHours(), m: minutes });
+    if (log.length > 500) log = log.slice(log.length - 500);
+    store.set('focusLog', log);
+  }
+
+  function planReport(plan) {
+    var start = offsetKey(-6);
+    var today = todayKey();
+    var recent = plan.tasks.filter(function (task) {
+      return task.date >= start && task.date <= today;
+    });
+    var done = recent.filter(function (task) { return task.done; }).length;
+    var rate = recent.length ? Math.round((done / recent.length) * 100) : 0;
+
+    var log = store.get('focusLog', []);
+    if (!Array.isArray(log)) log = [];
+    log = log.filter(function (entry) {
+      return entry && entry.d && entry.d >= start && entry.d <= today;
+    });
+    var minutes = log.reduce(function (sum, entry) {
+      return sum + (Number(entry.m) || 0);
+    }, 0);
+
+    var buckets = [
+      { label: '清晨', range: '6:00–8:00', min: 5, max: 8, count: 0 },
+      { label: '上午', range: '8:00–12:00', min: 8, max: 12, count: 0 },
+      { label: '下午', range: '12:00–18:00', min: 12, max: 18, count: 0 },
+      { label: '晚上', range: '18:00–23:00', min: 18, max: 23, count: 0 },
+      { label: '深夜', range: '23:00–5:00', min: 23, max: 29, count: 0 }
+    ];
+    log.forEach(function (entry) {
+      var hour = Number(entry.h) || 0;
+      if (hour < 5) hour += 24;
+      buckets.forEach(function (bucket) {
+        if (hour >= bucket.min && hour < bucket.max) bucket.count += 1;
+      });
+    });
+
+    var best = null;
+    buckets.forEach(function (bucket) {
+      if (!best || bucket.count > best.count) best = bucket;
+    });
+    if (best && best.count === 0) best = null;
+
+    return { recent: recent.length, done: done, rate: rate, minutes: minutes, best: best };
+  }
+
   function studentCard(site) {
     return '<a class="ai-card" href="' + esc(site.url) + '" target="_blank" rel="noopener noreferrer">' +
       '<span class="ai-logo">' +
@@ -595,7 +755,7 @@
   function renderStudent() {
     document.title = '学习专区 · DevToolbox';
 
-    var pending = loadTodos().filter(function (item) { return !item.done; }).length;
+    var pending = todayPending();
 
     els.main.innerHTML = '<div class="dir">' +
       crumbsHtml([{ name: '学习专区' }]) +
@@ -640,32 +800,46 @@
   function renderPlan() {
     document.title = '学习计划 · DevToolbox';
 
-    var now = new Date();
-    var week = '日一二三四五六'.charAt(now.getDay());
-    var dateLabel = (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · 周' + week;
+    var plan = ensurePlan();
+    var moved = rebalancePlan(plan);
+    savePlan(plan);
+
+    var minuteOptions = [60, 90, 120, 180, 240].map(function (minutes) {
+      return '<option value="' + minutes + '"' + (plan.dailyMinutes === minutes ? ' selected' : '') + '>' + minutes + ' 分钟</option>';
+    }).join('');
 
     els.main.innerHTML = '<div class="dir">' +
       crumbsHtml([{ name: '学习计划' }]) +
       '<header class="dir-head">' +
-        '<p class="dir-eyebrow">STUDY PLAN · TODAY</p>' +
+        '<p class="dir-eyebrow">STUDY PLAN · AI</p>' +
         '<h1>学习计划</h1>' +
-        '<p class="dir-lede">给今天列一份清单，用番茄钟专注推进，完成情况与连续学习天数会自动记录。</p>' +
+        '<p class="dir-lede">填写科目、考试日期与每天可用时间，自动生成未来 7 天安排；落后自动顺延，并生成每周学习报告。</p>' +
       '</header>' +
+      '<section class="plan-card plan-gen">' +
+        '<div class="plan-card-head"><h2>AI 周计划</h2><span>未来 7 天 · 自动排程</span></div>' +
+        '<form class="gen-form" id="genForm">' +
+          '<div class="gen-subject-row">' +
+            '<input id="genName" type="text" maxlength="24" placeholder="科目 / 学习目标，如：高等数学" autocomplete="off">' +
+            '<input id="genExam" type="date" aria-label="考试日期（可选）">' +
+            '<button class="btn" type="submit">' + ui.icon('plus') + '添加</button>' +
+          '</div>' +
+          '<div class="gen-options">' +
+            '<label class="gen-label">每天可用时间<select id="genMinutes">' + minuteOptions + '</select></label>' +
+            '<button class="btn btn-primary" id="genRun" type="button">' + ui.icon('play') + '生成周计划</button>' +
+          '</div>' +
+        '</form>' +
+        '<div class="gen-chips" id="genChips"></div>' +
+        (plan.seeded ? '<p class="hint" id="seedNote">已为你生成示例计划，可修改科目与每日时间后重新生成。</p>' : '') +
+      '</section>' +
       '<div class="plan-layout">' +
         '<section class="plan-card">' +
-          '<div class="plan-card-head"><h2>今日待办</h2><span>' + dateLabel + '</span></div>' +
+          '<div class="plan-card-head"><h2>未来 7 天</h2><span id="weekMeta"></span></div>' +
           '<form class="todo-form" id="todoForm">' +
-            '<input id="todoInput" type="text" maxlength="100" placeholder="今天要完成什么？例如：复习高数第三章" autocomplete="off" aria-label="新增学习任务">' +
-            '<button class="btn btn-primary" type="submit">' + ui.icon('plus') + '添加</button>' +
+            '<input id="todoInput" type="text" maxlength="100" placeholder="快速添加到今天，如：整理高数错题" autocomplete="off" aria-label="新增学习任务">' +
+            '<button class="btn" type="submit">' + ui.icon('plus') + '添加</button>' +
           '</form>' +
-          '<div class="todo-meta">' +
-            '<span id="todoSummary">尚无任务</span>' +
-            '<button class="btn btn-ghost btn-sm" id="todoClear" type="button">清除已完成</button>' +
-          '</div>' +
-          '<div class="todo-bar"><i id="todoBar"></i></div>' +
-          '<ul class="todo-list" id="todoList"></ul>' +
-          '<p class="todo-empty" id="todoEmpty">今天还没有任务，先写一条吧。</p>' +
-          '<p class="hint">任务按天保存，第二天会自动开启一张新清单。</p>' +
+          '<div class="week-board" id="weekBoard"></div>' +
+          '<p class="hint" id="rebalanceNote"></p>' +
         '</section>' +
         '<aside class="plan-side">' +
           '<section class="plan-card">' +
@@ -675,6 +849,15 @@
               '<div class="plan-stat"><b id="statFocus">0</b><span>专注轮数</span></div>' +
               '<div class="plan-stat"><b id="statStreak">0</b><span>连续天数</span></div>' +
             '</div>' +
+          '</section>' +
+          '<section class="plan-card">' +
+            '<div class="plan-card-head"><h2>周报看板</h2><span>近 7 天</span></div>' +
+            '<div class="plan-stats">' +
+              '<div class="plan-stat"><b id="repMinutes">0 分</b><span>学习时长</span></div>' +
+              '<div class="plan-stat"><b id="repRate">0%</b><span>完成率</span></div>' +
+              '<div class="plan-stat"><b class="is-text" id="repBest">—</b><span>最佳时段</span></div>' +
+            '</div>' +
+            '<p class="report-note" id="repNote"></p>' +
           '</section>' +
           '<section class="plan-card">' +
             '<div class="plan-card-head"><h2>番茄专注</h2><span>25 / 45 / 60</span></div>' +
@@ -694,101 +877,231 @@
       '</div>' +
       '</div>';
 
-    var form = els.main.querySelector('#todoForm');
-    var input = els.main.querySelector('#todoInput');
-    var listBox = els.main.querySelector('#todoList');
-    var summary = els.main.querySelector('#todoSummary');
-    var bar = els.main.querySelector('#todoBar');
-    var empty = els.main.querySelector('#todoEmpty');
-    var clearBtn = els.main.querySelector('#todoClear');
+    var genForm = els.main.querySelector('#genForm');
+    var genName = els.main.querySelector('#genName');
+    var genExam = els.main.querySelector('#genExam');
+    var genMinutes = els.main.querySelector('#genMinutes');
+    var genRun = els.main.querySelector('#genRun');
+    var genChips = els.main.querySelector('#genChips');
+    var addForm = els.main.querySelector('#todoForm');
+    var addInput = els.main.querySelector('#todoInput');
+    var board = els.main.querySelector('#weekBoard');
+    var weekMeta = els.main.querySelector('#weekMeta');
+    var rebalanceNote = els.main.querySelector('#rebalanceNote');
     var statDone = els.main.querySelector('#statDone');
     var statFocus = els.main.querySelector('#statFocus');
     var statStreak = els.main.querySelector('#statStreak');
+    var repMinutes = els.main.querySelector('#repMinutes');
+    var repRate = els.main.querySelector('#repRate');
+    var repBest = els.main.querySelector('#repBest');
+    var repNote = els.main.querySelector('#repNote');
+
+    function dayHeadName(index) {
+      if (index === 0) return '今天';
+      var date = new Date();
+      date.setDate(date.getDate() + index);
+      return '周' + '日一二三四五六'.charAt(date.getDay());
+    }
+
+    function paintChips() {
+      genChips.innerHTML = plan.subjects.map(function (subject, index) {
+        var meta;
+        if (subject.exam) {
+          var days = Math.ceil((Date.parse(subject.exam) - Date.parse(todayKey())) / 86400000);
+          meta = days > 0 ? '考试 ' + subject.exam.slice(5) + ' · ' + days + ' 天后'
+            : days === 0 ? '考试 ' + subject.exam.slice(5) + ' · 今天' : '考试已过';
+        } else {
+          meta = '长期目标';
+        }
+        return '<span class="gen-chip">' +
+          '<b>' + esc(subject.name) + '</b>' +
+          '<em>' + esc(meta) + '</em>' +
+          '<button type="button" data-remove="' + index + '" aria-label="移除科目">' + ui.icon('close') + '</button>' +
+        '</span>';
+      }).join('') || '<p class="hint">添加科目和考试日期后，点击「生成周计划」自动排程。</p>';
+    }
+
+    function paintBoard() {
+      var html = '';
+      var total = 0;
+      var count = 0;
+
+      for (var i = 0; i < 7; i++) {
+        var key = offsetKey(i);
+        var dayTasks = plan.tasks.filter(function (task) { return task.date === key; });
+        var minutes = dayTasks.reduce(function (sum, task) { return sum + (task.minutes || 0); }, 0);
+        total += minutes;
+        count += dayTasks.length;
+
+        html += '<div class="week-day' + (i === 0 ? ' is-today' : '') + '">' +
+          '<div class="week-day-head">' +
+            '<span class="week-day-title">' + dayHeadName(i) + '<em>' + key.slice(5).replace('-', '/') + '</em></span>' +
+            '<span class="week-day-meta">' + (dayTasks.length ? minutes + ' 分钟' : '无安排') + '</span>' +
+          '</div>' +
+          (dayTasks.length
+            ? '<ul class="todo-list">' + dayTasks.map(function (task) {
+                return '<li class="todo-item' + (task.done ? ' is-done' : '') + '" data-id="' + esc(task.id) + '">' +
+                  '<button class="todo-check" type="button" data-act="toggle" role="checkbox" aria-checked="' + Boolean(task.done) + '" aria-label="标记完成">' + ui.icon('check') + '</button>' +
+                  '<span class="todo-text">' + esc(task.title) + '<em class="task-min">' + task.minutes + ' 分钟</em></span>' +
+                  '<button class="todo-del" type="button" data-act="remove" aria-label="删除任务">' + ui.icon('trash') + '</button>' +
+                  '</li>';
+              }).join('') + '</ul>'
+            : '<p class="week-empty">无安排</p>') +
+        '</div>';
+      }
+
+      board.innerHTML = html;
+      weekMeta.textContent = count + ' 项 · ' + total + ' 分钟';
+    }
 
     function paintStats() {
-      var todos = loadTodos();
-      var done = todos.filter(function (item) { return item.done; }).length;
+      var today = todayKey();
+      var done = plan.tasks.filter(function (task) {
+        return task.date === today && task.done;
+      }).length;
       statDone.textContent = String(done);
       statFocus.textContent = String(focusCount());
       statStreak.textContent = String(studyStreak());
     }
 
-    function paint() {
-      var todos = loadTodos();
-      var done = 0;
+    function paintReport() {
+      var report = planReport(plan);
+      repMinutes.textContent = report.minutes >= 60
+        ? (Math.round(report.minutes / 6) / 10) + ' h'
+        : report.minutes + ' 分';
+      repRate.textContent = report.rate + '%';
+      repBest.textContent = report.best ? report.best.label : '—';
 
-      listBox.innerHTML = todos.map(function (item) {
-        if (item.done) done += 1;
-        return '<li class="todo-item' + (item.done ? ' is-done' : '') + '" data-id="' + esc(item.id) + '">' +
-          '<button class="todo-check" type="button" data-act="toggle" role="checkbox" aria-checked="' + Boolean(item.done) + '" aria-label="标记完成">' + ui.icon('check') + '</button>' +
-          '<span class="todo-text">' + esc(item.text) + '</span>' +
-          '<button class="todo-del" type="button" data-act="remove" aria-label="删除任务">' + ui.icon('trash') + '</button>' +
-          '</li>';
-      }).join('');
+      var note;
+      if (!plan.tasks.length) {
+        note = '先添加科目并生成周计划，完成一些任务后这里会给出改进建议。';
+      } else if (!report.recent) {
+        note = '近 7 天还没有到期任务，先完成今天的第一项。';
+      } else if (!report.done) {
+        note = '计划已生成，先完成今天的第一项任务，周报会开始统计完成率与专注时段。';
+      } else if (report.rate < 50) {
+        note = '近 7 天完成率 ' + report.rate + '%，建议把每日可用时间调低一些、任务拆小，先保证完成。';
+      } else if (!report.minutes) {
+        note = '完成情况不错，但还没有专注记录；用番茄钟学习，周报会统计你的最佳时段。';
+      } else if (report.best) {
+        note = '你的最佳专注时段是' + report.best.label + '（' + report.best.range + '），可以把最难的科目安排在这段时间。';
+      } else {
+        note = '保持当前节奏，下周尝试每天多完成一轮专注。';
+      }
+      repNote.textContent = note;
+    }
 
-      var percent = todos.length ? Math.round((done / todos.length) * 100) : 0;
-      summary.textContent = todos.length ? '已完成 ' + done + ' / ' + todos.length + ' · ' + percent + '%' : '尚无任务';
-      bar.style.width = percent + '%';
-      empty.hidden = todos.length > 0;
+    function paintAll() {
+      paintBoard();
       paintStats();
+      paintReport();
     }
 
-    function update(id, action) {
-      var todos = loadTodos();
-      if (action === 'toggle') {
-        var becameDone = false;
-        todos = todos.map(function (item) {
-          if (item.id !== id) return item;
-          var next = { id: item.id, text: item.text, done: !item.done };
-          if (next.done) becameDone = true;
-          return next;
-        });
-        if (becameDone) markStudyDay();
-      } else if (action === 'remove') {
-        todos = todos.filter(function (item) { return item.id !== id; });
+    function findTask(id) {
+      for (var i = 0; i < plan.tasks.length; i++) {
+        if (plan.tasks[i].id === id) return plan.tasks[i];
       }
-      saveTodos(todos);
-      paint();
+      return null;
     }
 
-    form.addEventListener('submit', function (event) {
-      event.preventDefault();
-      var text = input.value.trim();
-      if (!text) {
-        input.focus();
-        return;
-      }
-      var todos = loadTodos();
-      todos.push({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        text: text,
-        done: false
-      });
-      saveTodos(todos);
-      input.value = '';
-      input.focus();
-      paint();
-    });
-
-    listBox.addEventListener('click', function (event) {
+    board.addEventListener('click', function (event) {
       var button = event.target.closest('[data-act]');
       if (!button) return;
       var row = button.closest('.todo-item');
       if (!row) return;
-      update(row.getAttribute('data-id'), button.getAttribute('data-act'));
+      var task = findTask(row.getAttribute('data-id'));
+      if (!task) return;
+
+      if (button.getAttribute('data-act') === 'remove') {
+        plan.tasks = plan.tasks.filter(function (item) { return item !== task; });
+      } else {
+        task.done = !task.done;
+        if (task.done) markStudyDay();
+      }
+      savePlan(plan);
+      paintAll();
     });
 
-    clearBtn.addEventListener('click', function () {
-      var todos = loadTodos();
-      var remaining = todos.filter(function (item) { return !item.done; });
-      if (remaining.length === todos.length) {
-        ui.toast('还没有已完成的任务');
+    addForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var text = addInput.value.trim();
+      if (!text) {
+        addInput.focus();
         return;
       }
-      saveTodos(remaining);
-      paint();
-      ui.toast('已清除已完成任务');
+      plan.tasks.push({
+        id: planId(),
+        subject: '自定',
+        title: text,
+        date: todayKey(),
+        minutes: 30,
+        done: false,
+        custom: true
+      });
+      savePlan(plan);
+      addInput.value = '';
+      addInput.focus();
+      paintAll();
     });
+
+    genForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var name = genName.value.trim();
+      if (!name) {
+        genName.focus();
+        return;
+      }
+      if (plan.subjects.some(function (subject) { return subject.name === name; })) {
+        ui.toast('该科目已在计划中');
+        return;
+      }
+      var exam = genExam.value;
+      if (exam && exam < todayKey()) {
+        ui.toast('考试日期不能早于今天', 'err');
+        return;
+      }
+      plan.subjects.push({ name: name, exam: exam });
+      savePlan(plan);
+      genName.value = '';
+      genExam.value = '';
+      genName.focus();
+      paintChips();
+    });
+
+    genChips.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-remove]');
+      if (!button) return;
+      plan.subjects.splice(Number(button.getAttribute('data-remove')), 1);
+      savePlan(plan);
+      paintChips();
+    });
+
+    genMinutes.addEventListener('change', function () {
+      plan.dailyMinutes = Number(genMinutes.value) || 120;
+      savePlan(plan);
+    });
+
+    genRun.addEventListener('click', function () {
+      if (!plan.subjects.length) {
+        ui.toast('请先添加至少一个科目', 'err');
+        return;
+      }
+      plan.dailyMinutes = Number(genMinutes.value) || 120;
+      plan.seeded = false;
+      var past = plan.tasks.filter(function (task) {
+        return task.custom || task.done || task.date < todayKey();
+      });
+      plan.tasks = past.concat(buildWeekTasks(plan.subjects, plan.dailyMinutes));
+      savePlan(plan);
+      var seedNote = els.main.querySelector('#seedNote');
+      if (seedNote) seedNote.hidden = true;
+      paintAll();
+      ui.toast('已生成未来 7 天计划');
+    });
+
+    rebalanceNote.textContent = moved
+      ? '有 ' + moved + ' 项未完成任务落后，已自动顺延到还有余量的日子。'
+      : '未完成的任务会在下次打开时自动顺延，并优先安排到还有余量的日子。';
 
     /* 番茄专注 */
     var focusTotal = 25 * 60;
@@ -836,8 +1149,10 @@
           renderTime();
           stopTimer();
           store.set(focusKey(), focusCount() + 1);
+          addFocusLog(Math.round(focusTotal / 60));
           markStudyDay();
           paintStats();
+          paintReport();
           ui.toast('专注完成，休息 5 分钟');
           return;
         }
@@ -858,7 +1173,8 @@
     });
 
     renderTime();
-    paint();
+    paintChips();
+    paintAll();
 
     return function () {
       if (timerId) {

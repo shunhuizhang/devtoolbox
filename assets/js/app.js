@@ -27,6 +27,16 @@
     { name: '生活与健康', ids: ['finance', 'health', 'medical'] }
   ];
 
+  /* 场景入口：按“我要做什么”组织已有工具，不新增工具 */
+  var SCENES = [
+    { id: 'paper', name: '写论文', desc: '引用格式、词频统计与文本整理', tools: ['cite', 'wordfreq', 'text', 'stats'] },
+    { id: 'lab', name: '做实验', desc: '数值统计、单位换算、摩尔质量与进制', tools: ['statcalc', 'unit', 'chem', 'base'] },
+    { id: 'exam', name: '备考', desc: '学习计划、番茄钟、随机分组与文本对比', tools: ['group', 'diff'] },
+    { id: 'data', name: '处理数据', desc: 'CSV、JSON 与数值统计', tools: ['csv', 'json', 'statcalc'] },
+    { id: 'debug', name: '调试代码', desc: 'JSON、正则、哈希与时间戳', tools: ['json', 'regex', 'hash', 'timestamp'] },
+    { id: 'medical', name: '医学 / 护理', desc: '医学单位、健康指标与单位换算', tools: ['medical', 'health', 'unit'] }
+  ];
+
   var tools = DTB.tools.slice().sort(function (a, b) {
     return TOOL_ORDER.indexOf(a.id) - TOOL_ORDER.indexOf(b.id);
   });
@@ -163,6 +173,7 @@
 
   var state = {
     route: null,
+    scene: '',
     cleanup: null,
     results: [],
     cursor: -1
@@ -182,6 +193,10 @@
   /* ---------------- 路由 ---------------- */
   function homeUrl() {
     return location.pathname || './';
+  }
+
+  function sceneUrl(id) {
+    return '?page=tools&scene=' + encodeURIComponent(id);
   }
 
   function routeUrl(target) {
@@ -221,15 +236,18 @@
     return '';
   }
 
-  function navigate(target) {
+  function navigate(target, scene) {
     var next = target === 'tools' || target === 'ai' || target === 'student' || target === 'plan' || target === 'cities' || (target && byId[target]) ? target : '';
-    if (next === state.route) {
+    var nextScene = next === 'tools' && scene ? scene : '';
+    if (next === state.route && nextScene === state.scene) {
       closeSearch();
       closeMenu();
       return;
     }
+    var url = routeUrl(next);
+    if (nextScene) url += '&scene=' + encodeURIComponent(nextScene);
     try {
-      history.pushState({ route: next }, '', routeUrl(next));
+      history.pushState({ route: next, scene: nextScene }, '', url);
     } catch (e) {
       location.hash = '#/' + next;
       return;
@@ -352,10 +370,16 @@
             '<span class="headline-line"><span class="appear appear--mask" style="--d:.62s">收进<em>一个工作台</em>。</span></span>' +
           '</h1>' +
           '<p class="lede appear appear--soft" style="--d:.82s;animation-duration:1.25s">' +
-            'JSON、CSV、哈希、单位换算、文献引用、健康指标等 30 件小工具，40 多个 AI 站点导航，还有学习平台、专业资源与每日学习计划，都在这里。</p>' +
+            'JSON、CSV、哈希、单位换算、文献引用、健康指标等 30 件小工具，覆盖写论文、做实验、备考、数据处理等场景；还有 40 多个 AI 站点与每日学习计划。</p>' +
           '<div class="hero-actions appear appear--btn" style="--d:.96s">' +
             '<a class="btn btn-primary" href="' + routeUrl('tools') + '" data-route="tools">浏览全部工具' + ui.icon('arrowRight') + '</a>' +
             '<button class="btn" type="button" data-home-search>' + ui.icon('search') + '搜索工具<kbd>Ctrl K</kbd></button>' +
+          '</div>' +
+          '<div class="hero-scenes appear appear--soft" style="--d:1.06s">' +
+            '<span class="hero-scenes-label">按场景</span>' +
+            SCENES.map(function (scene) {
+              return '<a class="scene-pill" href="' + sceneUrl(scene.id) + '" data-scene="' + scene.id + '">' + esc(scene.name) + '</a>';
+            }).join('') +
           '</div>' +
         '</div>' +
       '</section>' +
@@ -403,28 +427,68 @@
       '</a>';
   }
 
-  function renderToolList() {
-    document.title = '全部工具 · DevToolbox';
+  function renderToolList(sceneId) {
+    var scene = null;
+    SCENES.forEach(function (item) { if (item.id === sceneId) scene = item; });
+    var sceneTools = scene ? scene.tools.map(function (id) { return byId[id]; }).filter(Boolean) : [];
+    var showPlan = Boolean(scene && scene.id === 'exam');
+    var sceneTotal = sceneTools.length + (showPlan ? 1 : 0);
 
-    var groups = CATEGORIES.map(function (category) {
-      var items = category.ids.map(function (id) { return byId[id]; }).filter(Boolean);
-      if (!items.length) return '';
-      return '<section class="dir-group">' +
-        '<div class="dir-group-head"><h2>' + esc(category.name) + '</h2><span>' + pad(items.length) + '</span></div>' +
-        '<div class="dir-grid">' + items.map(toolCard).join('') + '</div>' +
+    document.title = scene ? scene.name + ' · DevToolbox' : '全部工具 · DevToolbox';
+
+    var groups;
+    if (scene) {
+      var cards = '';
+      if (showPlan) {
+        cards += '<a class="dir-card" href="' + routeUrl('plan') + '" data-route="plan" data-search="学习计划 番茄钟 周报 专注 备考">' +
+          '<span class="dir-num">PLAN</span>' +
+          '<span class="dir-name">学习计划与番茄钟</span>' +
+          '<span class="dir-desc">月历排任务、番茄专注、周报统计与数据备份。</span>' +
+          '<span class="dir-arrow">' + ui.icon('arrowRight') + '</span>' +
+          '</a>';
+      }
+      cards += sceneTools.map(toolCard).join('');
+      groups = '<section class="dir-group">' +
+        '<div class="dir-group-head"><h2>推荐工具</h2><span>' + pad(sceneTotal) + '</span></div>' +
+        '<div class="dir-grid">' + cards + '</div>' +
         '</section>';
+    } else {
+      groups = CATEGORIES.map(function (category) {
+        var items = category.ids.map(function (id) { return byId[id]; }).filter(Boolean);
+        if (!items.length) return '';
+        return '<section class="dir-group">' +
+          '<div class="dir-group-head"><h2>' + esc(category.name) + '</h2><span>' + pad(items.length) + '</span></div>' +
+          '<div class="dir-grid">' + items.map(toolCard).join('') + '</div>' +
+          '</section>';
+      }).join('');
+    }
+
+    var sceneCards = SCENES.map(function (item, index) {
+      var active = scene && scene.id === item.id;
+      return '<a class="scene-card' + (active ? ' is-active' : '') + '" href="' + sceneUrl(item.id) + '" data-scene="' + item.id + '">' +
+        '<span class="scene-num">' + pad(index + 1) + '</span>' +
+        '<span class="scene-name">' + esc(item.name) + '</span>' +
+        '<span class="scene-desc">' + esc(item.desc) + '</span>' +
+        '</a>';
     }).join('');
 
     els.main.innerHTML = '<div class="dir">' +
-      crumbsHtml([{ name: '全部工具' }]) +
+      crumbsHtml(scene ? [{ name: '全部工具', route: 'tools' }, { name: scene.name }] : [{ name: '全部工具' }]) +
       '<header class="dir-head">' +
-        '<p class="dir-eyebrow">TOOL DIRECTORY · ' + tools.length + '</p>' +
-        '<h1>全部工具</h1>' +
-        '<p class="dir-lede">按分类浏览全部小工具，点击任意一张卡片即可进入对应工具页。所有处理都在浏览器内完成。</p>' +
+        '<p class="dir-eyebrow">' + (scene ? 'SCENE · ' + pad(sceneTotal) : 'TOOL DIRECTORY · ' + tools.length) + '</p>' +
+        '<h1>' + esc(scene ? scene.name : '全部工具') + '</h1>' +
+        '<p class="dir-lede">' + (scene
+          ? esc(scene.desc) + '。以下工具按推荐使用顺序排列，也可以继续筛选。'
+          : '按分类浏览全部小工具，点击任意一张卡片即可进入对应工具页。所有处理都在浏览器内完成。') + '</p>' +
+        (scene ? '<p class="scene-back"><a class="btn btn-sm" href="' + routeUrl('tools') + '" data-route="tools">← 查看全部工具</a></p>' : '') +
         '<div class="dir-search">' + ui.icon('search') +
           '<input id="dirFilter" type="search" placeholder="筛选工具，例如 json、哈希、时间…" autocomplete="off" aria-label="筛选工具">' +
         '</div>' +
       '</header>' +
+      '<section class="scene-block">' +
+        '<div class="dir-group-head"><h2>按场景找工具</h2><span>' + pad(SCENES.length) + '</span></div>' +
+        '<div class="scene-grid">' + sceneCards + '</div>' +
+      '</section>' +
       '<div class="dir-groups" id="dirGroups">' + groups + '</div>' +
       '<p class="dir-empty" id="dirEmpty" hidden>没有匹配的工具，换个关键词试试。</p>' +
       '</div>';
@@ -2106,6 +2170,16 @@
 
   function applyRoute() {
     var route = readRoute();
+    var scene = '';
+    if (route === 'tools') {
+      try {
+        scene = new URLSearchParams(location.search).get('scene') || '';
+      } catch (e) { /* 忽略不支持的环境 */ }
+      var validScene = false;
+      SCENES.forEach(function (item) { if (item.id === scene) validScene = true; });
+      if (!validScene) scene = '';
+    }
+    var previousScene = state.scene;
     var isHome = route === '';
     var isList = route === 'tools';
     var isAi = route === 'ai';
@@ -2120,6 +2194,7 @@
     }
 
     state.route = route;
+    state.scene = scene;
     document.body.classList.toggle('is-home', isHome);
     document.body.classList.toggle('is-list', isList || isAi || isStudent || isPlan || isCities);
 
@@ -2127,7 +2202,7 @@
       var cleanup = renderHome();
       if (typeof cleanup === 'function') state.cleanup = cleanup;
     } else if (isList) {
-      renderToolList();
+      renderToolList(scene);
     } else if (isAi) {
       renderAiList();
     } else if (isStudent) {
@@ -2153,7 +2228,7 @@
 
     renderNav(route);
     updateStorage();
-    els.main.scrollTop = scrollMemory[route] || 0;
+    els.main.scrollTop = isList && scene && scene !== previousScene ? 0 : (scrollMemory[route] || 0);
     closeMenu();
     closeSearch();
   }
@@ -2315,10 +2390,11 @@
     document.addEventListener('click', function (event) {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      var link = event.target.closest('a[data-route]');
+      var link = event.target.closest('a[data-route], a[data-scene]');
       if (!link) return;
       event.preventDefault();
-      navigate(link.getAttribute('data-route'));
+      if (link.hasAttribute('data-scene')) navigate('tools', link.getAttribute('data-scene'));
+      else navigate(link.getAttribute('data-route'));
     });
 
     els.searchInput.addEventListener('input', renderSearchResults);
@@ -2418,4 +2494,11 @@
   bindEvents();
   normalizeUrl();
   applyRoute();
+
+  /* PWA：注册 Service Worker，离线可用；sw.js 的 scope 默认为站点目录 */
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* 不支持时忽略 */ });
+    });
+  }
 })();

@@ -878,6 +878,41 @@ body.is-home .hero-photo { display: block; }
 
 [data-theme="light"] .hero-actions kbd { border-color: rgba(120, 70, 90, 0.25); }
 
+.hero-scenes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.hero-scenes-label {
+  margin-right: 2px;
+  color: var(--ink-3);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.scene-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 29px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  transition: border-color 0.16s, color 0.16s, background 0.16s;
+}
+
+.scene-pill:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .home-stats {
   position: relative;
   z-index: 1;
@@ -1948,6 +1983,69 @@ pre.output.compact {
   font-size: 9.5px;
 }
 
+/* ---------- 场景入口 ---------- */
+.scene-block {
+  margin: 22px 0 26px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.scene-block .dir-group-head { margin-bottom: 10px; }
+
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.scene-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 94px;
+  padding: 14px 15px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s, background 0.18s;
+}
+
+.scene-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.scene-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.scene-num {
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.scene-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.scene-desc {
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.scene-back { margin-top: 14px; }
+
+.scene-back .btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
 .dir-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -2950,6 +3048,18 @@ pre.output.compact {
 .cal-dot.dot-c1 { background: #3452b4; }
 .cal-dot.dot-c2 { background: #1c7a45; }
 .cal-dot.dot-c3 { background: #965812; }
+
+@media (max-width: 1100px) {
+  .scene-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .scene-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scene-card { min-height: 0; padding: 12px 13px; }
+  .scene-block { margin: 18px 0 22px; padding-bottom: 18px; }
+  .hero-scenes { margin-top: 14px; }
+  .hero-scenes-label { display: none; }
+}
 .cal-dot.dot-c4 { background: #6a43b8; }
 .cal-dot.dot-c5 { background: #14706d; }
 .cal-dot.dot-exam { background: var(--err); }

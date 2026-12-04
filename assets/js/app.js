@@ -8,17 +8,23 @@
   var TOOL_ORDER = [
     'json', 'csv', 'base', 'naming',
     'encode', 'hash', 'jwt', 'image',
-    'timestamp', 'uuid', 'password',
+    'timestamp', 'uuid', 'password', 'timezone',
     'text', 'stats', 'diff', 'regex',
-    'color', 'url', 'http', 'chmod', 'snippets'
+    'color', 'url', 'http', 'chmod', 'snippets',
+    'unit', 'statcalc', 'chem',
+    'cite', 'wordfreq', 'group',
+    'finance', 'health', 'medical'
   ];
 
   var CATEGORIES = [
     { name: '格式化与转换', ids: ['json', 'csv', 'base', 'naming'] },
     { name: '编解码与安全', ids: ['encode', 'hash', 'jwt', 'image'] },
-    { name: '时间与生成', ids: ['timestamp', 'uuid', 'password'] },
+    { name: '时间与生成', ids: ['timestamp', 'uuid', 'password', 'timezone'] },
     { name: '文本处理', ids: ['text', 'stats', 'diff', 'regex'] },
-    { name: '开发辅助', ids: ['color', 'url', 'http', 'chmod', 'snippets'] }
+    { name: '开发辅助', ids: ['color', 'url', 'http', 'chmod', 'snippets'] },
+    { name: '数学与科学', ids: ['unit', 'statcalc', 'chem'] },
+    { name: '学习与写作', ids: ['cite', 'wordfreq', 'group'] },
+    { name: '生活与健康', ids: ['finance', 'health', 'medical'] }
   ];
 
   var tools = DTB.tools.slice().sort(function (a, b) {
@@ -343,7 +349,7 @@
             '<span class="headline-line"><span class="appear appear--mask" style="--d:.62s">收进<em>一个工作台</em>。</span></span>' +
           '</h1>' +
           '<p class="lede appear appear--soft" style="--d:.82s;animation-duration:1.25s">' +
-            'JSON、CSV、哈希、编码等常用小工具，40 多个 AI 站点导航，还有学习平台、专业资源与每日学习计划，都在这里。</p>' +
+            'JSON、CSV、哈希、单位换算、文献引用、健康指标等 30 件小工具，40 多个 AI 站点导航，还有学习平台、专业资源与每日学习计划，都在这里。</p>' +
           '<div class="hero-actions appear appear--btn" style="--d:.96s">' +
             '<a class="btn btn-primary" href="' + routeUrl('tools') + '" data-route="tools">浏览全部工具' + ui.icon('arrowRight') + '</a>' +
             '<button class="btn" type="button" data-home-search>' + ui.icon('search') + '搜索工具<kbd>Ctrl K</kbd></button>' +

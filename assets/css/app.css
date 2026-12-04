@@ -2497,6 +2497,243 @@ pre.output.compact {
   background: var(--err-soft);
 }
 
+/* ---------- 天气 ---------- */
+.weather-card {
+  margin-top: 16px;
+  padding: 14px 18px;
+}
+
+.weather-empty,
+.weather-error,
+.weather-loading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.weather-empty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.weather-empty-copy b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.weather-empty-copy span {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.weather-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.weather-symbol {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: rgba(242, 181, 68, 0.14);
+  color: #c98a28;
+}
+
+.weather-symbol.is-rain {
+  background: rgba(96, 165, 250, 0.14);
+  color: #4a7ecb;
+}
+
+.weather-symbol.is-snow {
+  background: rgba(148, 163, 184, 0.16);
+  color: #7d94b8;
+}
+
+.weather-symbol.is-fog {
+  background: rgba(148, 148, 148, 0.14);
+  color: #9a9a9a;
+}
+
+.weather-symbol.is-storm {
+  background: rgba(167, 139, 250, 0.16);
+  color: #a780d4;
+}
+
+.weather-symbol svg {
+  width: 24px;
+  height: 24px;
+}
+
+.weather-now {
+  min-width: 132px;
+}
+
+.weather-city {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.weather-temp {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.weather-temp b {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.weather-temp em {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-style: normal;
+}
+
+.weather-sub {
+  margin-top: 1px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+
+.weather-facts {
+  display: flex;
+  flex: 1 1 240px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.weather-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.weather-loading {
+  justify-content: flex-start;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.weather-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: weather-spin 0.8s linear infinite;
+}
+
+@keyframes weather-spin {
+  to { transform: rotate(360deg); }
+}
+
+.weather-error {
+  color: var(--err);
+  font-size: 12.5px;
+}
+
+.weather-error .weather-actions { margin-left: 0; }
+
+/* ---------- 选择城市 ---------- */
+.city-card {
+  margin-top: 20px;
+  padding: 20px;
+}
+
+.city-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.city-search {
+  flex: 1 1 260px;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.city-search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.city-count {
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.city-group {
+  margin-top: 18px;
+}
+
+.city-group:first-child { margin-top: 0; }
+
+.city-group h2 {
+  margin: 0 0 9px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.city-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.city-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.city-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.city-btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.city-empty {
+  margin-top: 18px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
 .cal-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -2895,6 +3132,11 @@ body.has-day-modal { overflow: hidden; }
 }
 
 @media (max-width: 560px) {
+  .weather-card { padding: 13px 12px; }
+  .weather-facts { flex-basis: 100%; }
+  .weather-actions { margin-left: 0; }
+  .city-card { padding: 14px 12px; }
+  .city-search { flex-basis: 100%; }
   .cal-card { padding: 14px 12px 12px; }
   .cal-title h2 { font-size: 15px; }
   .cal-title span { display: none; }

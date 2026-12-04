@@ -190,6 +190,7 @@
     if (target === 'ai') return '?page=ai';
     if (target === 'student') return '?page=student';
     if (target === 'plan') return '?page=plan';
+    if (target === 'cities') return '?page=cities';
     return '?tool=' + encodeURIComponent(target);
   }
 
@@ -207,19 +208,21 @@
     if (page === 'ai') return 'ai';
     if (page === 'student') return 'student';
     if (page === 'plan') return 'plan';
+    if (page === 'cities') return 'cities';
 
     var legacy = location.hash.replace(/^#\/?/, '').split('?')[0];
     if (legacy === 'tools' || legacy === 'list') return 'tools';
     if (legacy === 'ai') return 'ai';
     if (legacy === 'student') return 'student';
     if (legacy === 'plan') return 'plan';
+    if (legacy === 'cities') return 'cities';
     if (legacy && byId[legacy]) return legacy;
 
     return '';
   }
 
   function navigate(target) {
-    var next = target === 'tools' || target === 'ai' || target === 'student' || target === 'plan' || (target && byId[target]) ? target : '';
+    var next = target === 'tools' || target === 'ai' || target === 'student' || target === 'plan' || target === 'cities' || (target && byId[target]) ? target : '';
     if (next === state.route) {
       closeSearch();
       closeMenu();
@@ -237,7 +240,7 @@
   function normalizeUrl() {
     var legacy = location.hash.replace(/^#\/?/, '').split('?')[0];
     if (!legacy) return;
-    var target = legacy === 'tools' || legacy === 'list' ? 'tools' : legacy === 'ai' ? 'ai' : legacy === 'student' ? 'student' : legacy === 'plan' ? 'plan' : (byId[legacy] ? legacy : '');
+    var target = legacy === 'tools' || legacy === 'list' ? 'tools' : legacy === 'ai' ? 'ai' : legacy === 'student' ? 'student' : legacy === 'plan' ? 'plan' : legacy === 'cities' ? 'cities' : (byId[legacy] ? legacy : '');
     try {
       history.replaceState({ route: target }, '', routeUrl(target));
     } catch (e) { /* 保留 hash 路由 */ }
@@ -282,7 +285,7 @@
       '<span>AI</span><span class="nav-count">' + aiTotal + '</span></a>' +
       '<a class="nav-link' + (activeRoute === 'student' ? ' is-active' : '') + '" href="' + routeUrl('student') + '" data-route="student">' +
       '<span>学习</span><span class="nav-count">' + STUDENT_SITES.length + '</span></a>' +
-      '<a class="nav-link' + (activeRoute === 'plan' ? ' is-active' : '') + '" href="' + routeUrl('plan') + '" data-route="plan">' +
+      '<a class="nav-link' + (activeRoute === 'plan' || activeRoute === 'cities' ? ' is-active' : '') + '" href="' + routeUrl('plan') + '" data-route="plan">' +
       '<span>计划</span></a>';
     els.nav.innerHTML = html;
   }
@@ -594,6 +597,121 @@
     }).length;
   }
 
+  /* ---------------- 天气与城市 ---------------- */
+  var CITY_GROUPS = [
+    { region: '直辖市', cities: [
+      { name: '北京', query: 'Beijing' }, { name: '上海', query: 'Shanghai' },
+      { name: '天津', query: 'Tianjin' }, { name: '重庆', query: 'Chongqing' }
+    ] },
+    { region: '华北', cities: [
+      { name: '石家庄', query: 'Shijiazhuang' }, { name: '太原', query: 'Taiyuan' },
+      { name: '呼和浩特', query: 'Hohhot' }, { name: '济南', query: 'Jinan' },
+      { name: '青岛', query: 'Qingdao' }
+    ] },
+    { region: '东北', cities: [
+      { name: '沈阳', query: 'Shenyang' }, { name: '大连', query: 'Dalian' },
+      { name: '长春', query: 'Changchun' }, { name: '哈尔滨', query: 'Harbin' }
+    ] },
+    { region: '华东', cities: [
+      { name: '南京', query: 'Nanjing' }, { name: '苏州', query: 'Suzhou' },
+      { name: '杭州', query: 'Hangzhou' }, { name: '宁波', query: 'Ningbo' },
+      { name: '合肥', query: 'Hefei' }, { name: '福州', query: 'Fuzhou' },
+      { name: '厦门', query: 'Xiamen' }, { name: '南昌', query: 'Nanchang' }
+    ] },
+    { region: '华中', cities: [
+      { name: '武汉', query: 'Wuhan' }, { name: '长沙', query: 'Changsha' },
+      { name: '郑州', query: 'Zhengzhou' }
+    ] },
+    { region: '华南', cities: [
+      { name: '广州', query: 'Guangzhou' }, { name: '深圳', query: 'Shenzhen' },
+      { name: '珠海', query: 'Zhuhai' }, { name: '南宁', query: 'Nanning' },
+      { name: '海口', query: 'Haikou' }
+    ] },
+    { region: '西南', cities: [
+      { name: '成都', query: 'Chengdu' }, { name: '昆明', query: 'Kunming' },
+      { name: '贵阳', query: 'Guiyang' }, { name: '拉萨', query: 'Lhasa' }
+    ] },
+    { region: '西北', cities: [
+      { name: '西安', query: "Xi'an" }, { name: '兰州', query: 'Lanzhou' },
+      { name: '西宁', query: 'Xining' }, { name: '银川', query: 'Yinchuan' },
+      { name: '乌鲁木齐', query: 'Urumqi' }
+    ] },
+    { region: '港澳台', cities: [
+      { name: '香港', query: 'Hong Kong' }, { name: '澳门', query: 'Macau' },
+      { name: '台北', query: 'Taipei' }
+    ] }
+  ];
+
+  var WEATHER_CODE_TEXT = {
+    113: '晴', 116: '多云', 119: '阴', 122: '阴',
+    143: '雾', 149: '烟霾', 248: '雾', 260: '雾',
+    176: '阵雨', 263: '小雨', 266: '毛毛雨', 293: '小雨', 296: '小雨',
+    299: '中雨', 302: '中雨', 305: '大雨', 308: '大雨', 353: '阵雨',
+    356: '强阵雨', 359: '暴雨',
+    179: '阵雪', 182: '雨夹雪', 185: '雨夹雪', 227: '小雪', 230: '暴雪',
+    320: '小雪', 323: '小雪', 326: '小雪', 329: '中雪', 332: '中雪',
+    335: '大雪', 338: '大雪', 350: '雨夹雪', 368: '阵雪', 371: '大雪',
+    374: '雨夹雪', 377: '雨夹雪',
+    200: '雷阵雨', 386: '雷阵雨', 389: '雷雨', 392: '雷雪', 395: '雷雪'
+  };
+
+  function weatherKind(code) {
+    if (code === 113) return 'sun';
+    if ([143, 149, 248, 260].indexOf(code) !== -1) return 'fog';
+    if ([176, 263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359].indexOf(code) !== -1) return 'rain';
+    if ([179, 182, 185, 227, 230, 320, 323, 326, 329, 332, 335, 338, 350, 368, 371, 374, 377].indexOf(code) !== -1) return 'snow';
+    if ([200, 386, 389, 392, 395].indexOf(code) !== -1) return 'storm';
+    return 'cloud';
+  }
+
+  function weatherIcon(kind) {
+    var head = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    if (kind === 'sun') {
+      return '<svg ' + head + '><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35 6.9 6.9M17.1 17.1l1.55 1.55M18.65 5.35 17.1 6.9M6.9 17.1 5.35 18.65"/></svg>';
+    }
+    if (kind === 'rain') {
+      return '<svg ' + head + '><path d="M7 15.5h9.2a3.3 3.3 0 0 0 .3-6.6A5 5 0 0 0 7 9.4a3.1 3.1 0 0 0 0 6.1Z"/><path d="M8.6 18.2l-.7 1.6M12 18.2l-.7 1.6M15.4 18.2l-.7 1.6"/></svg>';
+    }
+    if (kind === 'snow') {
+      return '<svg ' + head + '><path d="M7 15.5h9.2a3.3 3.3 0 0 0 .3-6.6A5 5 0 0 0 7 9.4a3.1 3.1 0 0 0 0 6.1Z"/><path d="M8.5 18.2v1.8M12 17.8v2.2M15.5 18.2v1.8"/></svg>';
+    }
+    if (kind === 'fog') {
+      return '<svg ' + head + '><path d="M6.5 14.5h11M5 17.5h9M8 20.2h8"/></svg>';
+    }
+    if (kind === 'storm') {
+      return '<svg ' + head + '><path d="M7 14.6h9.2a3.3 3.3 0 0 0 .3-6.6A5 5 0 0 0 7 8.5a3.1 3.1 0 0 0 0 6.1Z"/><path d="m11.6 16.4-1.4 3h2l-1 2.4"/></svg>';
+    }
+    return '<svg ' + head + '><path d="M7 16.2h9.2a3.3 3.3 0 0 0 .3-6.6A5 5 0 0 0 7 10.1a3.1 3.1 0 0 0 0 6.1Z"/></svg>';
+  }
+
+  function savedCity() {
+    var city = store.get('weatherCity', null);
+    return city && typeof city.query === 'string' && city.name ? city : null;
+  }
+
+  function normalizeWeather(json) {
+    var cur = (json.current_condition || [])[0] || {};
+    var area = (json.nearest_area || [])[0] || {};
+    var today = (json.weather || [])[0] || {};
+    var code = Number(cur.weatherCode) || 0;
+    var areaName = area.areaName && area.areaName[0] ? area.areaName[0].value : '';
+    var region = area.region && area.region[0] ? area.region[0].value : '';
+    return {
+      temp: Number(cur.temp_C),
+      feels: Number(cur.FeelsLikeC),
+      humidity: Number(cur.humidity),
+      wind: Number(cur.windspeedKmph),
+      windDir: cur.winddir16Point || '',
+      code: code,
+      text: WEATHER_CODE_TEXT[code] || '天气',
+      max: Number(today.maxtempC),
+      min: Number(today.mintempC),
+      date: today.date || '',
+      area: areaName,
+      region: region
+    };
+  }
+
   function ensurePlan() {
     var plan = loadPlan();
     if (plan) {
@@ -779,6 +897,7 @@
         '<h1>学习计划</h1>' +
         '<p class="dir-lede">在月历里自己决定哪一天、几点做什么，按日添加任务；未完成的任务自动顺延，并生成每周学习报告。</p>' +
       '</header>' +
+      '<section class="plan-card weather-card" id="weatherCard"><div id="weatherMain"></div></section>' +
       '<section class="plan-card cal-card">' +
         '<div class="cal-head">' +
           '<div class="cal-title"><h2 id="calTitle"></h2><span id="calMeta"></span></div>' +
@@ -858,6 +977,9 @@
       '</div>' +
       '</div>';
 
+    var weatherCard = els.main.querySelector('#weatherCard');
+    var weatherMain = els.main.querySelector('#weatherMain');
+    var weatherAbort = null;
     var calTitle = els.main.querySelector('#calTitle');
     var calMeta = els.main.querySelector('#calMeta');
     var calGrid = els.main.querySelector('#calGrid');
@@ -893,6 +1015,107 @@
       }
       return hash % 6;
     }
+
+    function paintWeatherEmpty() {
+      weatherMain.innerHTML = '<div class="weather-empty">' +
+        '<div class="weather-empty-copy"><b>今日天气</b><span>选择所在城市，获取当地实时天气，方便安排今天的学习。</span></div>' +
+        '<a class="btn" href="' + routeUrl('cities') + '" data-route="cities">选择城市</a>' +
+      '</div>';
+    }
+
+    function paintWeatherLoading(city) {
+      weatherMain.innerHTML = '<div class="weather-loading">' +
+        '<span class="weather-spinner" aria-hidden="true"></span>正在获取 ' + esc(city.name) + ' 的天气…</div>';
+    }
+
+    function paintWeatherError(city) {
+      weatherMain.innerHTML = '<div class="weather-error">' +
+        '<span>没能获取' + esc(city.name) + '的天气，请检查网络后重试。</span>' +
+        '<div class="weather-actions">' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="weather-refresh">重试</button>' +
+          '<a class="btn btn-ghost btn-sm" href="' + routeUrl('cities') + '" data-route="cities">换城市</a>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function paintWeather(city, data) {
+      var kind = weatherKind(data.code);
+      var label = city.query ? city.name : (data.region || data.area || '当前城市');
+      var facts = [];
+      if (isFinite(data.max) && isFinite(data.min)) facts.push('今日 ' + data.min + '° / ' + data.max + '°');
+      if (isFinite(data.humidity)) facts.push('湿度 ' + data.humidity + '%');
+      if (isFinite(data.wind)) facts.push((data.windDir ? data.windDir + ' ' : '') + data.wind + ' km/h');
+
+      weatherMain.innerHTML = '<div class="weather-row">' +
+        '<span class="weather-symbol is-' + kind + '">' + weatherIcon(kind) + '</span>' +
+        '<div class="weather-now">' +
+          '<div class="weather-city">' + esc(label) + '</div>' +
+          '<div class="weather-temp"><b>' + data.temp + '°</b><em>' + esc(data.text) + '</em></div>' +
+          '<div class="weather-sub">体感 ' + data.feels + '°</div>' +
+        '</div>' +
+        '<div class="weather-facts">' + facts.map(function (fact) {
+          return '<span>' + esc(fact) + '</span>';
+        }).join('') + '</div>' +
+        '<div class="weather-actions">' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-act="weather-refresh">刷新</button>' +
+          '<a class="btn btn-ghost btn-sm" href="' + routeUrl('cities') + '" data-route="cities">换城市</a>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function fetchWeather(city) {
+      if (weatherAbort) {
+        try { weatherAbort.abort(); } catch (e) { /* 忽略中断异常 */ }
+        weatherAbort = null;
+      }
+      var ctrl = window.AbortController ? new AbortController() : null;
+      weatherAbort = ctrl;
+      var timer = window.setTimeout(function () {
+        if (ctrl) {
+          try { ctrl.abort(); } catch (e) { /* 忽略中断异常 */ }
+        }
+      }, 12000);
+
+      var url = 'https://wttr.in/' + encodeURIComponent(city.query) + '?format=j1&lang=zh';
+
+      window.fetch(url, ctrl ? { signal: ctrl.signal } : {}).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (json) {
+        window.clearTimeout(timer);
+        if (weatherAbort !== ctrl) return;
+        var data = normalizeWeather(json);
+        store.set('weatherCache', { query: city.query, t: Date.now(), data: data });
+        paintWeather(city, data);
+      }).catch(function () {
+        window.clearTimeout(timer);
+        if (weatherAbort !== ctrl) return;
+        paintWeatherError(city);
+      });
+    }
+
+    function renderWeather() {
+      var city = savedCity();
+      if (!city) {
+        paintWeatherEmpty();
+        return;
+      }
+      var cache = store.get('weatherCache', null);
+      if (cache && cache.query === city.query && cache.data && Date.now() - cache.t < 30 * 60 * 1000) {
+        paintWeather(city, cache.data);
+        return;
+      }
+      paintWeatherLoading(city);
+      fetchWeather(city);
+    }
+
+    weatherCard.addEventListener('click', function (event) {
+      if (!event.target.closest('[data-act="weather-refresh"]')) return;
+      var city = savedCity();
+      if (city) fetchWeather(city);
+    });
+
+    renderWeather();
 
     function openDay() {
       dayModal.hidden = false;
@@ -1268,6 +1491,10 @@
       }
       document.removeEventListener('keydown', onPlanKeydown);
       document.body.classList.remove('has-day-modal');
+      if (weatherAbort) {
+        try { weatherAbort.abort(); } catch (e) { /* 忽略中断异常 */ }
+        weatherAbort = null;
+      }
     };
   }
 
@@ -1321,6 +1548,84 @@
     }
   }
 
+  /* ---------------- 选择城市 ---------------- */
+  function renderCities() {
+    document.title = '选择城市 · DevToolbox';
+    var current = savedCity();
+    var total = CITY_GROUPS.reduce(function (sum, group) { return sum + group.cities.length; }, 0);
+
+    var groups = CITY_GROUPS.map(function (group) {
+      return '<section class="city-group">' +
+        '<h2>' + esc(group.region) + '</h2>' +
+        '<div class="city-list">' + group.cities.map(function (city) {
+          var active = current && current.query === city.query;
+          return '<button type="button" class="city-btn' + (active ? ' is-active' : '') + '" data-name="' + esc(city.name) + '" data-query="' + esc(city.query) + '">' + esc(city.name) + '</button>';
+        }).join('') + '</div>' +
+      '</section>';
+    }).join('');
+
+    els.main.innerHTML = '<div class="dir">' +
+      crumbsHtml([{ name: '学习计划', route: 'plan' }, { name: '选择城市' }]) +
+      '<header class="dir-head">' +
+        '<p class="dir-eyebrow">WEATHER</p>' +
+        '<h1>选择城市</h1>' +
+        '<p class="dir-lede">选一个常用城市，学习计划页会显示当地实时天气。天气数据来自 wttr.in，只在打开计划页时请求。</p>' +
+      '</header>' +
+      '<section class="plan-card city-card">' +
+        '<div class="city-toolbar">' +
+          '<input class="city-search" id="citySearch" type="search" placeholder="搜索城市，如：上海 / Shanghai" autocomplete="off" aria-label="搜索城市">' +
+          '<span class="city-count" id="cityCount">' + total + ' 个城市</span>' +
+        '</div>' +
+        '<div class="city-groups" id="cityGroups">' +
+          '<section class="city-group">' +
+            '<h2>定位</h2>' +
+            '<div class="city-list">' +
+              '<button type="button" class="city-btn' + (current && current.query === '' ? ' is-active' : '') + '" data-name="自动定位" data-query="">自动定位（按网络）</button>' +
+            '</div>' +
+          '</section>' +
+          groups +
+        '</div>' +
+        '<p class="city-empty" id="cityEmpty" hidden>没有找到匹配的城市，试试拼音或英文名。</p>' +
+      '</section>' +
+      '</div>';
+
+    var search = els.main.querySelector('#citySearch');
+    var cityGroups = els.main.querySelector('#cityGroups');
+    var empty = els.main.querySelector('#cityEmpty');
+
+    search.addEventListener('input', function () {
+      var keyword = search.value.trim().toLowerCase();
+      var matched = 0;
+
+      Array.prototype.forEach.call(cityGroups.querySelectorAll('.city-group'), function (group) {
+        var visible = 0;
+        Array.prototype.forEach.call(group.querySelectorAll('.city-btn'), function (button) {
+          var haystack = (button.textContent + ' ' + button.getAttribute('data-query')).toLowerCase();
+          var show = !keyword || haystack.indexOf(keyword) !== -1;
+          button.hidden = !show;
+          if (show) visible += 1;
+        });
+        group.hidden = visible === 0;
+        matched += visible;
+      });
+
+      empty.hidden = matched > 0;
+    });
+
+    cityGroups.addEventListener('click', function (event) {
+      var button = event.target.closest('.city-btn');
+      if (!button) return;
+      store.set('weatherCity', {
+        name: button.getAttribute('data-name'),
+        query: button.getAttribute('data-query')
+      });
+      ui.toast('已选择 ' + button.getAttribute('data-name'));
+      navigate('plan');
+    });
+
+    animateIn(els.main);
+  }
+
   function applyRoute() {
     var route = readRoute();
     var isHome = route === '';
@@ -1328,6 +1633,7 @@
     var isAi = route === 'ai';
     var isStudent = route === 'student';
     var isPlan = route === 'plan';
+    var isCities = route === 'cities';
 
     if (state.route !== null) scrollMemory[state.route] = els.main.scrollTop;
     if (state.cleanup) {
@@ -1337,7 +1643,7 @@
 
     state.route = route;
     document.body.classList.toggle('is-home', isHome);
-    document.body.classList.toggle('is-list', isList || isAi || isStudent || isPlan);
+    document.body.classList.toggle('is-list', isList || isAi || isStudent || isPlan || isCities);
 
     if (isHome) {
       var cleanup = renderHome();
@@ -1348,6 +1654,8 @@
       renderAiList();
     } else if (isStudent) {
       renderStudent();
+    } else if (isCities) {
+      renderCities();
     } else if (isPlan) {
       var planCleanup = renderPlan();
       if (typeof planCleanup === 'function') state.cleanup = planCleanup;

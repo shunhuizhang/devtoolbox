@@ -2082,8 +2082,8 @@
     var source = els.heroVideo.querySelector('source');
     if (!source) return;
     var target = window.matchMedia('(max-width: 820px)').matches
-      ? 'assets/media/smoke-mobile.mp4'
-      : 'assets/media/smoke.mp4';
+      ? 'assets/media/smoke-mobile.mp4?v=2'
+      : 'assets/media/smoke.mp4?v=2';
     if (source.getAttribute('src') !== target) {
       source.src = target;
       els.heroVideo.load();

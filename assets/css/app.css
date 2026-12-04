@@ -2149,6 +2149,32 @@ pre.output.compact {
   height: 40px;
 }
 
+.todo-form .todo-title { flex: 1 1 180px; }
+
+.todo-form .todo-time {
+  flex: 0 0 auto;
+  width: 112px;
+  color: var(--ink-2);
+}
+
+.todo-form select {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.todo-form select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
 .todo-meta {
   display: flex;
   align-items: center;
@@ -3041,6 +3067,8 @@ pre.output.compact {
 
 @media (max-width: 560px) {
   .todo-form { flex-direction: column; }
+  .todo-form .todo-time,
+  .todo-form select { width: 100%; }
   .todo-form .btn { width: 100%; }
   .todo-del { opacity: 1; }
   .res-link { padding: 6px 9px; }

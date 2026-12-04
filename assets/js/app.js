@@ -640,18 +640,22 @@
 
   function ensurePlan() {
     var plan = loadPlan();
-    if (plan) return plan;
+    if (plan) {
+      /* 清理旧版本留下的示例数据，保留用户自己添加的任务 */
+      if (plan.seeded) {
+        plan.subjects = [];
+        plan.tasks = plan.tasks.filter(function (task) { return task.custom; });
+        plan.seeded = false;
+        savePlan(plan);
+      }
+      return plan;
+    }
 
-    var subjects = [
-      { name: '高等数学', exam: offsetKey(10) },
-      { name: '大学英语', exam: offsetKey(17) },
-      { name: '数据结构', exam: '' }
-    ];
     plan = {
-      subjects: subjects,
+      subjects: [],
       dailyMinutes: 120,
-      tasks: buildWeekTasks(subjects, 120),
-      seeded: true
+      tasks: [],
+      seeded: false
     };
     savePlan(plan);
     return plan;
@@ -819,7 +823,7 @@
       '<header class="dir-head">' +
         '<p class="dir-eyebrow">STUDY PLAN · AI</p>' +
         '<h1>学习计划</h1>' +
-        '<p class="dir-lede">填写科目、考试日期与每天可用时间，自动生成未来 7 天安排；在月历中查看每天任务，落后自动顺延，并生成每周学习报告。</p>' +
+        '<p class="dir-lede">在月历里自己决定哪一天、几点做什么；也可以填写科目和考试日期，一键生成周计划。落后自动顺延，并生成每周学习报告。</p>' +
       '</header>' +
       '<section class="plan-card plan-gen">' +
         '<div class="plan-card-head"><h2>AI 周计划</h2><span>未来 7 天 · 自动排程</span></div>' +
@@ -835,7 +839,6 @@
           '</div>' +
         '</form>' +
         '<div class="gen-chips" id="genChips"></div>' +
-        (plan.seeded ? '<p class="hint" id="seedNote">已为你生成示例计划，可修改科目与每日时间后重新生成。</p>' : '') +
       '</section>' +
       '<section class="plan-card cal-card">' +
         '<div class="cal-head">' +
@@ -855,7 +858,14 @@
           '<div class="plan-card-head"><h2 id="dayTitle">今天</h2><span id="dayMeta"></span></div>' +
           '<p class="day-exam" id="dayExam" hidden></p>' +
           '<form class="todo-form" id="todoForm">' +
-            '<input id="todoInput" type="text" maxlength="100" placeholder="快速添加学习任务" autocomplete="off" aria-label="新增学习任务">' +
+            '<input class="todo-title" id="todoInput" type="text" maxlength="100" placeholder="快速添加学习任务" autocomplete="off" aria-label="新增学习任务">' +
+            '<input class="todo-time" id="todoTime" type="time" aria-label="开始时间（可选）">' +
+            '<select class="todo-mins" id="todoMins" aria-label="预计时长">' +
+              '<option value="30">30 分钟</option>' +
+              '<option value="45">45 分钟</option>' +
+              '<option value="60">60 分钟</option>' +
+              '<option value="90">90 分钟</option>' +
+            '</select>' +
             '<button class="btn" type="submit">' + ui.icon('plus') + '添加</button>' +
           '</form>' +
           '<ul class="todo-list" id="dayList"></ul>' +
@@ -912,6 +922,8 @@
     var dayList = els.main.querySelector('#dayList');
     var addForm = els.main.querySelector('#todoForm');
     var addInput = els.main.querySelector('#todoInput');
+    var addTime = els.main.querySelector('#todoTime');
+    var addMins = els.main.querySelector('#todoMins');
     var rebalanceNote = els.main.querySelector('#rebalanceNote');
     var statDone = els.main.querySelector('#statDone');
     var statFocus = els.main.querySelector('#statFocus');
@@ -953,7 +965,20 @@
     }
 
     function tasksOn(key) {
-      return plan.tasks.filter(function (task) { return task.date === key; });
+      return plan.tasks.filter(function (task) { return task.date === key; }).sort(function (a, b) {
+        if (a.time && b.time) return a.time < b.time ? -1 : a.time > b.time ? 1 : 0;
+        if (a.time) return -1;
+        if (b.time) return 1;
+        return 0;
+      });
+    }
+
+    function taskLabel(task) {
+      return task.custom ? task.title : task.subject;
+    }
+
+    function taskMeta(task) {
+      return (task.time ? task.time + ' · ' : '') + task.minutes + ' 分钟';
     }
 
     function examsOn(key) {
@@ -990,7 +1015,8 @@
         if (exams.length) dots += '<i class="cal-dot dot-exam"></i>';
 
         dayTasks.slice(0, 3).forEach(function (task) {
-          events += '<span class="cal-ev ev-c' + subjectColor(task.subject) + (task.done ? ' is-done' : '') + '" title="' + esc(task.title + ' · ' + task.minutes + ' 分钟') + '">' + esc(task.subject) + '</span>';
+          var text = (task.time ? task.time + ' ' : '') + taskLabel(task);
+          events += '<span class="cal-ev ev-c' + subjectColor(task.subject) + (task.done ? ' is-done' : '') + '" title="' + esc(task.title + ' · ' + taskMeta(task)) + '">' + esc(text) + '</span>';
         });
         if (dayTasks.length > 3) events += '<span class="cal-more">+' + (dayTasks.length - 3) + '</span>';
         exams.forEach(function (subject) {
@@ -1038,10 +1064,10 @@
       dayList.innerHTML = dayTasks.length ? dayTasks.map(function (task) {
         return '<li class="todo-item' + (task.done ? ' is-done' : '') + '" data-id="' + esc(task.id) + '">' +
           '<button class="todo-check" type="button" data-act="toggle" role="checkbox" aria-checked="' + Boolean(task.done) + '" aria-label="标记完成">' + ui.icon('check') + '</button>' +
-          '<span class="todo-text">' + esc(task.title) + '<em class="task-min">' + task.minutes + ' 分钟</em></span>' +
+          '<span class="todo-text">' + esc(task.title) + '<em class="task-min">' + esc(taskMeta(task)) + '</em></span>' +
           '<button class="todo-del" type="button" data-act="remove" aria-label="删除任务">' + ui.icon('trash') + '</button>' +
           '</li>';
-      }).join('') : '<li class="todo-empty">这一天还没有安排，用上面的输入框加一项。</li>';
+      }).join('') : '<li class="todo-empty">这一天还没有安排，填好做什么、几点开始和时长，点「添加」。</li>';
     }
 
     function paintStats() {
@@ -1064,7 +1090,7 @@
 
       var note;
       if (!plan.tasks.length) {
-        note = '先添加科目并生成周计划，完成一些任务后这里会给出改进建议。';
+        note = '还没有安排。点选月历中的日期，添加任务和时间后，这里会统计完成率与专注时段。';
       } else if (!report.recent) {
         note = '近 7 天还没有到期任务，先完成今天的第一项。';
       } else if (!report.done) {
@@ -1152,12 +1178,14 @@
         subject: '自定',
         title: text,
         date: selected,
-        minutes: 30,
+        time: addTime.value || '',
+        minutes: Number(addMins.value) || 30,
         done: false,
         custom: true
       });
       savePlan(plan);
       addInput.value = '';
+      addTime.value = '';
       addInput.focus();
       paintAll();
     });
@@ -1211,8 +1239,6 @@
       });
       plan.tasks = past.concat(buildWeekTasks(plan.subjects, plan.dailyMinutes));
       savePlan(plan);
-      var seedNote = els.main.querySelector('#seedNote');
-      if (seedNote) seedNote.hidden = true;
       paintAll();
       ui.toast('已生成未来 7 天计划');
     });

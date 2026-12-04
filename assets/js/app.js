@@ -792,9 +792,46 @@
         '<div class="cal-grid" id="calGrid"></div>' +
         '<p class="hint" id="rebalanceNote"></p>' +
       '</section>' +
-      '<div class="plan-layout">' +
+      '<div class="plan-side is-row">' +
         '<section class="plan-card">' +
-          '<div class="plan-card-head"><h2 id="dayTitle">今天</h2><span id="dayMeta"></span></div>' +
+          '<div class="plan-card-head"><h2>今日概览</h2><span>' + todayKey() + '</span></div>' +
+          '<div class="plan-stats">' +
+            '<div class="plan-stat"><b id="statDone">0</b><span>完成任务</span></div>' +
+            '<div class="plan-stat"><b id="statFocus">0</b><span>专注轮数</span></div>' +
+            '<div class="plan-stat"><b id="statStreak">0</b><span>连续天数</span></div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="plan-card">' +
+          '<div class="plan-card-head"><h2>周报看板</h2><span>近 7 天</span></div>' +
+          '<div class="plan-stats">' +
+            '<div class="plan-stat"><b id="repMinutes">0 分</b><span>学习时长</span></div>' +
+            '<div class="plan-stat"><b id="repRate">0%</b><span>完成率</span></div>' +
+            '<div class="plan-stat"><b class="is-text" id="repBest">—</b><span>最佳时段</span></div>' +
+          '</div>' +
+          '<p class="report-note" id="repNote"></p>' +
+        '</section>' +
+        '<section class="plan-card">' +
+          '<div class="plan-card-head"><h2>番茄专注</h2><span>25 / 45 / 60</span></div>' +
+          '<div class="focus-time" id="focusTime">25:00</div>' +
+          '<div class="focus-presets" id="focusPresets">' +
+            '<button type="button" data-min="25" class="is-active">25 分钟</button>' +
+            '<button type="button" data-min="45">45 分钟</button>' +
+            '<button type="button" data-min="60">60 分钟</button>' +
+          '</div>' +
+          '<div class="focus-actions">' +
+            '<button type="button" class="btn btn-primary" id="focusStart">开始专注</button>' +
+            '<button type="button" class="btn" id="focusReset">重置</button>' +
+          '</div>' +
+          '<p class="hint">完成一轮就休息 5 分钟，专注轮数会计入今日概览。</p>' +
+        '</section>' +
+      '</div>' +
+      '<div class="day-modal" id="dayModal" hidden>' +
+        '<div class="day-modal-backdrop" data-act="close"></div>' +
+        '<div class="day-modal-panel" role="dialog" aria-modal="true" aria-labelledby="dayTitle">' +
+          '<div class="day-modal-head">' +
+            '<div class="day-modal-title"><h2 id="dayTitle">今天</h2><span id="dayMeta"></span></div>' +
+            '<button type="button" class="day-modal-close" data-act="close" aria-label="关闭当天编辑">' + ui.icon('close') + '</button>' +
+          '</div>' +
           '<p class="day-exam" id="dayExam" hidden></p>' +
           '<form class="todo-form" id="todoForm">' +
             '<input class="todo-title" id="todoInput" type="text" maxlength="100" placeholder="快速添加学习任务" autocomplete="off" aria-label="新增学习任务">' +
@@ -808,40 +845,7 @@
             '<button class="btn" type="submit">' + ui.icon('plus') + '添加</button>' +
           '</form>' +
           '<ul class="todo-list" id="dayList"></ul>' +
-        '</section>' +
-        '<aside class="plan-side">' +
-          '<section class="plan-card">' +
-            '<div class="plan-card-head"><h2>今日概览</h2><span>' + todayKey() + '</span></div>' +
-            '<div class="plan-stats">' +
-              '<div class="plan-stat"><b id="statDone">0</b><span>完成任务</span></div>' +
-              '<div class="plan-stat"><b id="statFocus">0</b><span>专注轮数</span></div>' +
-              '<div class="plan-stat"><b id="statStreak">0</b><span>连续天数</span></div>' +
-            '</div>' +
-          '</section>' +
-          '<section class="plan-card">' +
-            '<div class="plan-card-head"><h2>周报看板</h2><span>近 7 天</span></div>' +
-            '<div class="plan-stats">' +
-              '<div class="plan-stat"><b id="repMinutes">0 分</b><span>学习时长</span></div>' +
-              '<div class="plan-stat"><b id="repRate">0%</b><span>完成率</span></div>' +
-              '<div class="plan-stat"><b class="is-text" id="repBest">—</b><span>最佳时段</span></div>' +
-            '</div>' +
-            '<p class="report-note" id="repNote"></p>' +
-          '</section>' +
-          '<section class="plan-card">' +
-            '<div class="plan-card-head"><h2>番茄专注</h2><span>25 / 45 / 60</span></div>' +
-            '<div class="focus-time" id="focusTime">25:00</div>' +
-            '<div class="focus-presets" id="focusPresets">' +
-              '<button type="button" data-min="25" class="is-active">25 分钟</button>' +
-              '<button type="button" data-min="45">45 分钟</button>' +
-              '<button type="button" data-min="60">60 分钟</button>' +
-            '</div>' +
-            '<div class="focus-actions">' +
-              '<button type="button" class="btn btn-primary" id="focusStart">开始专注</button>' +
-              '<button type="button" class="btn" id="focusReset">重置</button>' +
-            '</div>' +
-            '<p class="hint">完成一轮就休息 5 分钟，专注轮数会计入今日概览。</p>' +
-          '</section>' +
-        '</aside>' +
+        '</div>' +
       '</div>' +
       '</div>';
 
@@ -853,6 +857,7 @@
     var dayMeta = els.main.querySelector('#dayMeta');
     var dayExam = els.main.querySelector('#dayExam');
     var dayList = els.main.querySelector('#dayList');
+    var dayModal = els.main.querySelector('#dayModal');
     var addForm = els.main.querySelector('#todoForm');
     var addInput = els.main.querySelector('#todoInput');
     var addTime = els.main.querySelector('#todoTime');
@@ -877,6 +882,16 @@
         hash = (hash * 31 + name.charCodeAt(i)) % 997;
       }
       return hash % 6;
+    }
+
+    function openDay() {
+      dayModal.hidden = false;
+      document.body.classList.add('has-day-modal');
+    }
+
+    function closeDay() {
+      dayModal.hidden = true;
+      document.body.classList.remove('has-day-modal');
     }
 
     function tasksOn(key) {
@@ -1079,7 +1094,18 @@
         view = new Date(date.getFullYear(), date.getMonth(), 1);
       }
       paintCalendar();
+      openDay();
     });
+
+    dayModal.addEventListener('click', function (event) {
+      if (event.target.closest('[data-act="close"]')) closeDay();
+    });
+
+    function onPlanKeydown(event) {
+      if (event.key === 'Escape' && !dayModal.hidden) closeDay();
+    }
+
+    document.addEventListener('keydown', onPlanKeydown);
 
     addForm.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -1186,6 +1212,8 @@
         window.clearInterval(timerId);
         timerId = null;
       }
+      document.removeEventListener('keydown', onPlanKeydown);
+      document.body.classList.remove('has-day-modal');
     };
   }
 

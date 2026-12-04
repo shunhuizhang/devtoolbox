@@ -819,7 +819,7 @@
       '<header class="dir-head">' +
         '<p class="dir-eyebrow">STUDY PLAN · AI</p>' +
         '<h1>学习计划</h1>' +
-        '<p class="dir-lede">填写科目、考试日期与每天可用时间，自动生成未来 7 天安排；落后自动顺延，并生成每周学习报告。</p>' +
+        '<p class="dir-lede">填写科目、考试日期与每天可用时间，自动生成未来 7 天安排；在月历中查看每天任务，落后自动顺延，并生成每周学习报告。</p>' +
       '</header>' +
       '<section class="plan-card plan-gen">' +
         '<div class="plan-card-head"><h2>AI 周计划</h2><span>未来 7 天 · 自动排程</span></div>' +
@@ -837,15 +837,28 @@
         '<div class="gen-chips" id="genChips"></div>' +
         (plan.seeded ? '<p class="hint" id="seedNote">已为你生成示例计划，可修改科目与每日时间后重新生成。</p>' : '') +
       '</section>' +
+      '<section class="plan-card cal-card">' +
+        '<div class="cal-head">' +
+          '<div class="cal-title"><h2 id="calTitle"></h2><span id="calMeta"></span></div>' +
+          '<div class="cal-nav">' +
+            '<button type="button" class="cal-nav-btn cal-prev" data-cal="prev" aria-label="上个月">' + ui.icon('chevronRight') + '</button>' +
+            '<button type="button" class="cal-nav-btn cal-today" data-cal="today">今天</button>' +
+            '<button type="button" class="cal-nav-btn" data-cal="next" aria-label="下个月">' + ui.icon('chevronRight') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>' +
+        '<div class="cal-grid" id="calGrid"></div>' +
+        '<p class="hint" id="rebalanceNote"></p>' +
+      '</section>' +
       '<div class="plan-layout">' +
         '<section class="plan-card">' +
-          '<div class="plan-card-head"><h2>未来 7 天</h2><span id="weekMeta"></span></div>' +
+          '<div class="plan-card-head"><h2 id="dayTitle">今天</h2><span id="dayMeta"></span></div>' +
+          '<p class="day-exam" id="dayExam" hidden></p>' +
           '<form class="todo-form" id="todoForm">' +
-            '<input id="todoInput" type="text" maxlength="100" placeholder="快速添加到今天，如：整理高数错题" autocomplete="off" aria-label="新增学习任务">' +
+            '<input id="todoInput" type="text" maxlength="100" placeholder="快速添加学习任务" autocomplete="off" aria-label="新增学习任务">' +
             '<button class="btn" type="submit">' + ui.icon('plus') + '添加</button>' +
           '</form>' +
-          '<div class="week-board" id="weekBoard"></div>' +
-          '<p class="hint" id="rebalanceNote"></p>' +
+          '<ul class="todo-list" id="dayList"></ul>' +
         '</section>' +
         '<aside class="plan-side">' +
           '<section class="plan-card">' +
@@ -889,10 +902,16 @@
     var genMinutes = els.main.querySelector('#genMinutes');
     var genRun = els.main.querySelector('#genRun');
     var genChips = els.main.querySelector('#genChips');
+    var calTitle = els.main.querySelector('#calTitle');
+    var calMeta = els.main.querySelector('#calMeta');
+    var calGrid = els.main.querySelector('#calGrid');
+    var calHead = els.main.querySelector('.cal-head');
+    var dayTitle = els.main.querySelector('#dayTitle');
+    var dayMeta = els.main.querySelector('#dayMeta');
+    var dayExam = els.main.querySelector('#dayExam');
+    var dayList = els.main.querySelector('#dayList');
     var addForm = els.main.querySelector('#todoForm');
     var addInput = els.main.querySelector('#todoInput');
-    var board = els.main.querySelector('#weekBoard');
-    var weekMeta = els.main.querySelector('#weekMeta');
     var rebalanceNote = els.main.querySelector('#rebalanceNote');
     var statDone = els.main.querySelector('#statDone');
     var statFocus = els.main.querySelector('#statFocus');
@@ -901,13 +920,6 @@
     var repRate = els.main.querySelector('#repRate');
     var repBest = els.main.querySelector('#repBest');
     var repNote = els.main.querySelector('#repNote');
-
-    function dayHeadName(index) {
-      if (index === 0) return '今天';
-      var date = new Date();
-      date.setDate(date.getDate() + index);
-      return '周' + '日一二三四五六'.charAt(date.getDay());
-    }
 
     function paintChips() {
       genChips.innerHTML = plan.subjects.map(function (subject, index) {
@@ -927,37 +939,109 @@
       }).join('') || '<p class="hint">添加科目和考试日期后，点击「生成周计划」自动排程。</p>';
     }
 
-    function paintBoard() {
+    var view = new Date();
+    view.setDate(1);
+    view.setHours(0, 0, 0, 0);
+    var selected = todayKey();
+
+    function subjectColor(name) {
+      var hash = 0;
+      for (var i = 0; i < name.length; i += 1) {
+        hash = (hash * 31 + name.charCodeAt(i)) % 997;
+      }
+      return hash % 6;
+    }
+
+    function tasksOn(key) {
+      return plan.tasks.filter(function (task) { return task.date === key; });
+    }
+
+    function examsOn(key) {
+      return plan.subjects.filter(function (subject) { return subject.exam === key; });
+    }
+
+    function paintCalendar() {
+      var year = view.getFullYear();
+      var month = view.getMonth();
+      calTitle.textContent = year + ' 年 ' + (month + 1) + ' 月';
+
+      var prefix = year + '-' + pad(month + 1);
+      var monthTasks = plan.tasks.filter(function (task) { return task.date.slice(0, 7) === prefix; });
+      var monthMinutes = monthTasks.reduce(function (sum, task) { return sum + (task.minutes || 0); }, 0);
+      calMeta.textContent = monthTasks.length ? monthTasks.length + ' 项 · ' + monthMinutes + ' 分钟' : '本月暂无安排';
+
+      var first = new Date(year, month, 1);
+      var lead = (first.getDay() + 6) % 7;
+      var start = new Date(year, month, 1 - lead);
+      var today = todayKey();
       var html = '';
-      var total = 0;
-      var count = 0;
 
-      for (var i = 0; i < 7; i++) {
-        var key = offsetKey(i);
-        var dayTasks = plan.tasks.filter(function (task) { return task.date === key; });
-        var minutes = dayTasks.reduce(function (sum, task) { return sum + (task.minutes || 0); }, 0);
-        total += minutes;
-        count += dayTasks.length;
+      for (var i = 0; i < 42; i += 1) {
+        var date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        var key = dayKey(date);
+        var dayTasks = tasksOn(key);
+        var exams = examsOn(key);
+        var dots = '';
+        var events = '';
 
-        html += '<div class="week-day' + (i === 0 ? ' is-today' : '') + '">' +
-          '<div class="week-day-head">' +
-            '<span class="week-day-title">' + dayHeadName(i) + '<em>' + key.slice(5).replace('-', '/') + '</em></span>' +
-            '<span class="week-day-meta">' + (dayTasks.length ? minutes + ' 分钟' : '无安排') + '</span>' +
-          '</div>' +
-          (dayTasks.length
-            ? '<ul class="todo-list">' + dayTasks.map(function (task) {
-                return '<li class="todo-item' + (task.done ? ' is-done' : '') + '" data-id="' + esc(task.id) + '">' +
-                  '<button class="todo-check" type="button" data-act="toggle" role="checkbox" aria-checked="' + Boolean(task.done) + '" aria-label="标记完成">' + ui.icon('check') + '</button>' +
-                  '<span class="todo-text">' + esc(task.title) + '<em class="task-min">' + task.minutes + ' 分钟</em></span>' +
-                  '<button class="todo-del" type="button" data-act="remove" aria-label="删除任务">' + ui.icon('trash') + '</button>' +
-                  '</li>';
-              }).join('') + '</ul>'
-            : '<p class="week-empty">无安排</p>') +
-        '</div>';
+        dayTasks.slice(0, 4).forEach(function (task) {
+          dots += '<i class="cal-dot dot-c' + subjectColor(task.subject) + (task.done ? ' is-done' : '') + '"></i>';
+        });
+        if (exams.length) dots += '<i class="cal-dot dot-exam"></i>';
+
+        dayTasks.slice(0, 3).forEach(function (task) {
+          events += '<span class="cal-ev ev-c' + subjectColor(task.subject) + (task.done ? ' is-done' : '') + '" title="' + esc(task.title + ' · ' + task.minutes + ' 分钟') + '">' + esc(task.subject) + '</span>';
+        });
+        if (dayTasks.length > 3) events += '<span class="cal-more">+' + (dayTasks.length - 3) + '</span>';
+        exams.forEach(function (subject) {
+          events += '<span class="cal-exam" title="' + esc(subject.name + ' 考试') + '">考试 ' + esc(subject.name) + '</span>';
+        });
+
+        var cls = 'cal-cell';
+        if (date.getMonth() !== month) cls += ' is-out';
+        if (key === today) cls += ' is-today';
+        if (key === selected) cls += ' is-selected';
+
+        var label = (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日';
+        if (dayTasks.length) label += '，' + dayTasks.length + ' 项任务';
+        if (exams.length) label += '，考试 ' + exams.map(function (subject) { return subject.name; }).join('、');
+
+        html += '<button type="button" class="' + cls + '" data-date="' + key + '" aria-label="' + esc(label) + '"' + (key === today ? ' aria-current="date"' : '') + '>' +
+          '<span class="cal-date">' + date.getDate() + '</span>' +
+          '<span class="cal-dots">' + dots + '</span>' +
+          '<span class="cal-events">' + events + '</span>' +
+        '</button>';
       }
 
-      board.innerHTML = html;
-      weekMeta.textContent = count + ' 项 · ' + total + ' 分钟';
+      calGrid.innerHTML = html;
+      paintDay();
+    }
+
+    function paintDay() {
+      var date = new Date(selected + 'T00:00:00');
+      dayTitle.textContent = (date.getMonth() + 1) + ' 月 ' + date.getDate() + ' 日 · 周' + '日一二三四五六'.charAt(date.getDay());
+
+      var dayTasks = tasksOn(selected);
+      var minutes = dayTasks.reduce(function (sum, task) { return sum + (task.minutes || 0); }, 0);
+      dayMeta.textContent = dayTasks.length ? dayTasks.length + ' 项 · ' + minutes + ' 分钟' : '暂无安排';
+      addInput.placeholder = '添加到 ' + selected.slice(5).replace('-', '/') + '，如：整理高数错题';
+
+      var exams = examsOn(selected);
+      if (exams.length) {
+        dayExam.hidden = false;
+        dayExam.textContent = '考试提醒：' + exams.map(function (subject) { return subject.name; }).join('、') + '。';
+      } else {
+        dayExam.hidden = true;
+        dayExam.textContent = '';
+      }
+
+      dayList.innerHTML = dayTasks.length ? dayTasks.map(function (task) {
+        return '<li class="todo-item' + (task.done ? ' is-done' : '') + '" data-id="' + esc(task.id) + '">' +
+          '<button class="todo-check" type="button" data-act="toggle" role="checkbox" aria-checked="' + Boolean(task.done) + '" aria-label="标记完成">' + ui.icon('check') + '</button>' +
+          '<span class="todo-text">' + esc(task.title) + '<em class="task-min">' + task.minutes + ' 分钟</em></span>' +
+          '<button class="todo-del" type="button" data-act="remove" aria-label="删除任务">' + ui.icon('trash') + '</button>' +
+          '</li>';
+      }).join('') : '<li class="todo-empty">这一天还没有安排，用上面的输入框加一项。</li>';
     }
 
     function paintStats() {
@@ -998,7 +1082,7 @@
     }
 
     function paintAll() {
-      paintBoard();
+      paintCalendar();
       paintStats();
       paintReport();
     }
@@ -1010,7 +1094,7 @@
       return null;
     }
 
-    board.addEventListener('click', function (event) {
+    dayList.addEventListener('click', function (event) {
       var button = event.target.closest('[data-act]');
       if (!button) return;
       var row = button.closest('.todo-item');
@@ -1028,6 +1112,34 @@
       paintAll();
     });
 
+    calHead.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-cal]');
+      if (!button) return;
+      var action = button.getAttribute('data-cal');
+      if (action === 'prev') {
+        view.setMonth(view.getMonth() - 1);
+      } else if (action === 'next') {
+        view.setMonth(view.getMonth() + 1);
+      } else {
+        view = new Date();
+        view.setDate(1);
+        view.setHours(0, 0, 0, 0);
+        selected = todayKey();
+      }
+      paintCalendar();
+    });
+
+    calGrid.addEventListener('click', function (event) {
+      var cell = event.target.closest('.cal-cell');
+      if (!cell) return;
+      selected = cell.getAttribute('data-date');
+      var date = new Date(selected + 'T00:00:00');
+      if (date.getFullYear() !== view.getFullYear() || date.getMonth() !== view.getMonth()) {
+        view = new Date(date.getFullYear(), date.getMonth(), 1);
+      }
+      paintCalendar();
+    });
+
     addForm.addEventListener('submit', function (event) {
       event.preventDefault();
       var text = addInput.value.trim();
@@ -1039,7 +1151,7 @@
         id: planId(),
         subject: '自定',
         title: text,
-        date: todayKey(),
+        date: selected,
         minutes: 30,
         done: false,
         custom: true
